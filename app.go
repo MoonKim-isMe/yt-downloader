@@ -7,6 +7,7 @@ import (
 
 	"github.com/MoonKim-isMe/yt-downloader/internal/persistence"
 	"github.com/MoonKim-isMe/yt-downloader/internal/playback"
+	"github.com/MoonKim-isMe/yt-downloader/internal/playlist"
 	"github.com/MoonKim-isMe/yt-downloader/internal/settings"
 	"github.com/MoonKim-isMe/yt-downloader/internal/toolchain"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -125,4 +126,113 @@ func (a *App) SavePlaybackState(value playback.State) error {
 		return fmt.Errorf("로컬 데이터베이스에 연결되지 않았습니다")
 	}
 	return a.db.SavePlaybackState(value)
+}
+
+// Local playlists are independent of the temporary playback queue.
+func (a *App) ListPlaylists() ([]playlist.List, error) {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	if a.db == nil {
+		return nil, fmt.Errorf("로컬 데이터베이스에 연결되지 않았습니다")
+	}
+	return a.db.ListPlaylists()
+}
+
+func (a *App) CreatePlaylist(name string) (playlist.List, error) {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	if a.db == nil {
+		return playlist.List{}, fmt.Errorf("로컬 데이터베이스에 연결되지 않았습니다")
+	}
+	return a.db.CreatePlaylist(name)
+}
+
+func (a *App) RenamePlaylist(id int64, name string) (playlist.List, error) {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	if a.db == nil {
+		return playlist.List{}, fmt.Errorf("로컬 데이터베이스에 연결되지 않았습니다")
+	}
+	return a.db.RenamePlaylist(id, name)
+}
+
+func (a *App) DeletePlaylist(id int64) error {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	if a.db == nil {
+		return fmt.Errorf("로컬 데이터베이스에 연결되지 않았습니다")
+	}
+	return a.db.DeletePlaylist(id)
+}
+
+func (a *App) AddPlaylistVideos(id int64, videos []playlist.Video) (playlist.List, error) {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	if a.db == nil {
+		return playlist.List{}, fmt.Errorf("로컬 데이터베이스에 연결되지 않았습니다")
+	}
+	return a.db.AddPlaylistVideos(id, videos)
+}
+
+func (a *App) RemovePlaylistVideo(id, itemID int64) (playlist.List, error) {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	if a.db == nil {
+		return playlist.List{}, fmt.Errorf("로컬 데이터베이스에 연결되지 않았습니다")
+	}
+	return a.db.RemovePlaylistVideo(id, itemID)
+}
+
+func (a *App) ReorderPlaylist(id int64, ids []int64) (playlist.List, error) {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	if a.db == nil {
+		return playlist.List{}, fmt.Errorf("로컬 데이터베이스에 연결되지 않았습니다")
+	}
+	return a.db.ReorderPlaylist(id, ids)
+}
+
+func (a *App) LoadSelectedPlaylistID() (int64, error) {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	if a.db == nil {
+		return 0, fmt.Errorf("로컬 데이터베이스에 연결되지 않았습니다")
+	}
+	return a.db.LoadSelectedPlaylistID()
+}
+
+func (a *App) SaveSelectedPlaylistID(id int64) error {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	if a.db == nil {
+		return fmt.Errorf("로컬 데이터베이스에 연결되지 않았습니다")
+	}
+	return a.db.SaveSelectedPlaylistID(id)
+}
+
+func (a *App) PreviewYouTubePlaylist(rawURL string) (playlist.Preview, error) {
+	a.mu.RLock()
+	ctx := a.ctx
+	a.mu.RUnlock()
+	if ctx == nil {
+		return playlist.Preview{}, fmt.Errorf("애플리케이션이 초기화되지 않았습니다")
+	}
+	tools := toolchain.InspectAll(ctx)
+	if !tools.YTDLP.Available {
+		return playlist.Preview{}, fmt.Errorf("yt-dlp가 준비되지 않았습니다. 설정 메뉴에서 실행 도구를 확인해 주세요")
+	}
+	deno := ""
+	if tools.Deno.Available {
+		deno = tools.Deno.Path
+	}
+	return playlist.ExtractPreview(ctx, tools.YTDLP.Path, deno, rawURL)
+}
+
+func (a *App) ImportYouTubePlaylist(input playlist.Preview) (playlist.List, error) {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	if a.db == nil {
+		return playlist.List{}, fmt.Errorf("로컬 데이터베이스에 연결되지 않았습니다")
+	}
+	return a.db.ImportPlaylist(input)
 }
