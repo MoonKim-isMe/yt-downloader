@@ -1,0 +1,28 @@
+# Local IDE and operating system files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Dependency/build output
+frontend/node_modules/
+frontend/dist/*
+!frontend/dist/.keep
+frontend/src/wailsjs/
+frontend/.yarn/
+frontend/.pnp.*
+build/bin/
+build/portable/
+*.exe
+*.test
+*.log
+
+# Generated tool binaries - must be prepared before producing distributable builds
+internal/toolchain/bundled/windows-amd64/*.exe
+internal/toolchain/bundled/windows-amd64/bundle-manifest.generated.json
+
+# Sensitive content
+*.cookies.txt
+cookies.txt
+.env
+.env.*
