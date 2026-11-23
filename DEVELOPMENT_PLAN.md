@@ -35,14 +35,32 @@
 5. `go test ./...`, `yarn typecheck`, `yarn build`, Windows Wails 빌드 통과
 6. `main` 기반 `gpt-feature/` 브랜치와 `main` 대상 PR 생성
 
-## Phase 2 — YouTube 플레이어 (미착수)
+## Phase 2 — YouTube 플레이어 (구현 중 · Windows 통합 검증 필요)
 
-- [ ] **YTP-201** YouTube 영상 URL 처리
-- [ ] **YTP-202** IFrame Player API 연동
-- [ ] **YTP-203** 재생·일시정지·볼륨·이전/다음 제어
-- [ ] **YTP-204** 단일·전체 반복 및 셔플
-- [ ] **YTP-205** 재생 큐 및 영상 종료 이벤트
-- [ ] **YTP-206** 마지막 재생 상태 복원
+### Unit A: 영상 URL 및 IFrame API
+
+- [x] **YTP-201** YouTube 영상 URL 처리 — watch/youtu.be/shorts/live/embed, 호스트·영상 ID 검증, 프론트엔드 단위 테스트 통과
+- [ ] **YTP-202** YouTube IFrame Player API 연동 — 스크립트 로딩·이벤트·오류 153 진단 구현, Wails WebView2 재생 검증 대기
+
+### Unit B: 재생 제어 및 재생 큐
+
+- [ ] **YTP-203** 재생·일시정지·볼륨·이전/다음 제어 — UI 및 API 연결 구현, 실제 재생 검증 대기
+- [ ] **YTP-204** 단일·전체 반복 및 셔플 — 전환 로직 테스트 통과, 실제 재생 검증 대기
+- [ ] **YTP-205** 재생 큐 및 영상 종료 이벤트 — 영상 추가·선택·제거 및 다음 영상 재생 구현, WebView2 이벤트 검증 대기
+
+### Unit C: 로컬 상태 복원
+
+- [ ] **YTP-206** 마지막 재생 상태 복원 — SQLite 스키마 v2, Go 상태 모델·Wails 바인딩 및 재생 위치 주기 저장 구현. Go 모델 테스트 통과, SQLite 통합 테스트·Windows 실행 검증 대기
+
+**Phase 2 완료 조건**
+
+1. Windows Wails WebView2에서 YouTube IFrame API 로드 및 영상 재생 성공 (Referer·Origin 요구사항 확인)
+2. 이전/다음·한 곡/전체 반복·셔플 및 영상 종료 전환 실기 동작 확인
+3. 앱 재시작 후 재생 큐·현재 영상·볼륨·반복 설정·마지막 위치 복원 확인
+4. `go test ./...`, 프론트엔드 테스트, `yarn typecheck`, `yarn build` 검증
+5. `main` 기준 브랜치에서 개발 및 PR 반영, CI는 사용자 승인 전 미실행
+
+> 참고: Phase 2에서 다루는 큐는 임시 재생 큐입니다. YouTube 플레이리스트 URL 가져오기·로컬 플레이리스트 편집은 Phase 3 범위입니다. 임베드 차단·비공개·오류 153은 사용자가 구분할 수 있도록 표시하며, 요청 헤더를 임의로 위조해 우회하지 않습니다.
 
 ## Phase 3 — 로컬 플레이리스트 (미착수)
 
@@ -89,3 +107,5 @@
 - 2026-11-23: `GO111MODULE=off go test` 및 `go vet` — `internal/settings`, `internal/toolchain` 순수 Go 단위 테스트 통과. JSON 구성 파일 구문 검증 통과.
 - 2026-11-23: 작업 환경 Linux, Go 1.23.2 및 Node 22.16.0. 요구 버전 미달이며 외부 패키지 레지스트리에 접근할 수 없어 전체 빌드 미실행. Go/Yarn 잠금 파일 생성도 보류.
 - CI는 명시적 승인 전까지 실행하지 않음.
+- 2026-11-23 Phase 2: URL·큐 순수 TS 테스트 6개, Go playback 단위 테스트 및 vet 통과. TSX는 TypeScript transpile 구문 검사 통과.
+- 2026-11-23 Phase 2: `go test ./...`는 Go 1.25 도구체인 다운로드 네트워크 제한으로 실행 불가, `tsc --noEmit`은 React/Ant Design 의존성 미설치로 실패. Windows WebView2 실제 재생 검증 및 SQLite 통합 테스트 대기.

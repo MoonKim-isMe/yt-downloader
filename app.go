@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/MoonKim-isMe/yt-downloader/internal/persistence"
+	"github.com/MoonKim-isMe/yt-downloader/internal/playback"
 	"github.com/MoonKim-isMe/yt-downloader/internal/settings"
 	"github.com/MoonKim-isMe/yt-downloader/internal/toolchain"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -105,4 +106,23 @@ func (a *App) SelectDownloadDirectory() (string, error) {
 		return "", fmt.Errorf("애플리케이션이 초기화되지 않았습니다")
 	}
 	return runtime.OpenDirectoryDialog(ctx, runtime.OpenDialogOptions{Title: "다운로드 폴더 선택", DefaultDirectory: current})
+}
+
+// GetPlaybackState restores the local playback queue independently from future playlist management.
+func (a *App) GetPlaybackState() (playback.State, error) {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	if a.db == nil {
+		return playback.State{}, fmt.Errorf("로컬 데이터베이스에 연결되지 않았습니다")
+	}
+	return a.db.LoadPlaybackState()
+}
+
+func (a *App) SavePlaybackState(value playback.State) error {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	if a.db == nil {
+		return fmt.Errorf("로컬 데이터베이스에 연결되지 않았습니다")
+	}
+	return a.db.SavePlaybackState(value)
 }

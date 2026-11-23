@@ -27,3 +27,27 @@ body { font-family: 'Segoe UI', 'Malgun Gothic', sans-serif; }
 .loading-inner {padding:24px;}
 .startup-alert {margin-bottom:20px;}
 @media(max-width:1100px){.settings-grid{grid-template-columns:1fr;}.app-main{padding:20px 24px;}}
+
+/* Phase 2: player and temporary playback queue */
+.player-layout { display:grid; grid-template-columns:minmax(0,1.7fr) minmax(290px,1fr); gap:20px; align-items:start; }
+.player-url-control { margin-bottom:16px; }
+.player-alert { margin-bottom:12px; }
+.player-video-shell { aspect-ratio:16/9; background:#101217; border-radius:12px; overflow:hidden; }
+.youtube-frame, .youtube-frame iframe { width:100%; height:100%; border:0; }
+.player-empty { min-height:270px; display:grid; place-items:center; }
+.player-video-details { display:flex; justify-content:space-between; gap:14px; align-items:center; margin:16px 0 6px; }
+.player-video-title { font-size:15px; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.player-video-details a { flex-shrink:0; }
+.player-timeline { display:flex; align-items:center; gap:12px; }
+.player-timeline .ant-slider { flex:1; }
+.player-timeline .ant-typography { font-variant-numeric:tabular-nums; font-size:13px; }
+.player-controls { display:flex; justify-content:space-between; align-items:center; gap:18px; margin-top:8px; flex-wrap:wrap; }
+.player-volume { display:flex; gap:12px; align-items:center; min-width:160px; }
+.player-volume .ant-slider { flex:1; min-width:90px; }
+.player-modes { margin-top:20px; padding-top:16px; border-top:1px solid rgba(130,140,160,.2); }
+.player-queue-note { display:block; margin-bottom:14px; font-size:13px; }
+.player-queue-item { border-radius:7px; padding:10px 8px!important; }
+.player-queue-item.is-current { background:rgba(75,114,203,.07); }
+.player-queue-title { max-width:205px; }
+.player-id { font-size:12px; }
+@media(max-width:1200px) { .player-layout { grid-template-columns:1fr; } }

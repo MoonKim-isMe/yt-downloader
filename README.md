@@ -2,7 +2,7 @@
 
 Wails v2.15 + Go 1.25 + React 19 기반 Windows 데스크톱 애플리케이션입니다.
 
-> 현재 상태: Phase 1 앱 기반 스캐폴드. YouTube 재생, 플레이리스트, 다운로드는 아직 구현되어 있지 않습니다.
+> 현재 상태: Phase 2 플레이어 코드 구현 중이며 Windows WebView2 통합 검증 전입니다. 로컬 플레이리스트와 다운로드는 후속 Phase에서 진행합니다.
 > 다운로드 기능을 배포할 때는 콘텐츠 사용 권한 및 YouTube 정책을 별도로 확인해야 합니다.
 
 ## 기술 구성
@@ -59,3 +59,22 @@ corepack yarn build
 ## 향후 개발 순서
 
 `DEVELOPMENT_PLAN.md`의 YTP 작업 번호를 참고하세요. YouTube 재생 호환성은 Phase 0에서 별도로 검증해야 합니다.
+
+## Phase 2 — YouTube 플레이어 (통합 검증 전)
+
+- **플레이어** 메뉴에서 YouTube `watch`, `youtu.be`, `shorts`, `live`, `embed` 영상 URL을 재생 큐에 추가합니다. YouTube 플레이리스트 URL의 일괄 가져오기는 Phase 3에서 구현합니다.
+- 공식 YouTube IFrame Player API로 재생·일시정지·탐색·볼륨 및 이전/다음 영상 제어를 수행합니다.
+- 재생 큐는 한 곡 반복, 전체 반복, 셔플을 지원하며, 마지막 큐와 재생 위치를 SQLite에 저장합니다.
+- 임베드 차단, 삭제/비공개, WebView2 Referer/클라이언트 식별 오류(153)를 구분하여 표시합니다.
+- 외부 플레이어의 YouTube 인증·임베드 제한을 우회하지 않습니다. Windows 환경에서 Referer/Origin 호환성 확인이 필요합니다.
+
+단위 검증:
+
+```powershell
+cd frontend
+node --experimental-strip-types --test tests/playerModel.test.mjs
+cd ..
+go test ./...
+```
+
+`yarn typecheck`, `yarn build`, Windows `wails dev` 및 Portable 빌드는 실제 Windows 개발 환경에서 검증해야 합니다.

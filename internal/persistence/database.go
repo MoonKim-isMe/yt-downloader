@@ -71,6 +71,14 @@ func Open(path string) (*Database, error) {
 		conn.Close()
 		return nil, err
 	}
+	if _, err = conn.Exec(`CREATE TABLE IF NOT EXISTS playback_state (id INTEGER PRIMARY KEY CHECK(id = 1), json_value TEXT NOT NULL, updated_at TEXT NOT NULL)`); err != nil {
+		conn.Close()
+		return nil, err
+	}
+	if _, err = conn.Exec(`INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (2, ?)`, time.Now().UTC().Format(time.RFC3339)); err != nil {
+		conn.Close()
+		return nil, err
+	}
 	return &Database{db: conn, path: path}, nil
 }
 
