@@ -1,8 +1,20 @@
-import type { PlaybackState } from '../features/player/playerModel';
+import type { PlaybackState, QueueVideo } from '../features/player/playerModel';
+import type { LocalPlaylist, YouTubePlaylistPreview } from '../features/playlists/playlistModel';
 import type { AppSettings, Bootstrap, ToolchainStatus } from '../types/app';
 
 type AppBindings = {
   GetBootstrap(): Promise<Bootstrap>;
+  ListPlaylists(): Promise<LocalPlaylist[]>;
+  CreatePlaylist(name: string): Promise<LocalPlaylist>;
+  RenamePlaylist(id: number, name: string): Promise<LocalPlaylist>;
+  DeletePlaylist(id: number): Promise<void>;
+  AddPlaylistVideos(id: number, videos: QueueVideo[]): Promise<LocalPlaylist>;
+  RemovePlaylistVideo(id: number, itemId: number): Promise<LocalPlaylist>;
+  ReorderPlaylist(id: number, itemIds: number[]): Promise<LocalPlaylist>;
+  LoadSelectedPlaylistID(): Promise<number>;
+  SaveSelectedPlaylistID(id: number): Promise<void>;
+  PreviewYouTubePlaylist(url: string): Promise<YouTubePlaylistPreview>;
+  ImportYouTubePlaylist(preview: YouTubePlaylistPreview): Promise<LocalPlaylist>;
   GetPlaybackState(): Promise<PlaybackState>;
   SavePlaybackState(state: PlaybackState): Promise<void>;
   GetToolchainStatus(): Promise<ToolchainStatus>;
@@ -31,3 +43,15 @@ export const selectDownloadDirectory = () => bindings().SelectDownloadDirectory(
 
 export const getPlaybackState = () => bindings().GetPlaybackState();
 export const savePlaybackState = (state: PlaybackState) => bindings().SavePlaybackState(state);
+
+export const listPlaylists = () => bindings().ListPlaylists();
+export const createPlaylist = (name: string) => bindings().CreatePlaylist(name);
+export const renamePlaylist = (id: number, name: string) => bindings().RenamePlaylist(id, name);
+export const deletePlaylist = (id: number) => bindings().DeletePlaylist(id);
+export const addPlaylistVideos = (id: number, videos: QueueVideo[]) => bindings().AddPlaylistVideos(id, videos);
+export const removePlaylistVideo = (id: number, itemId: number) => bindings().RemovePlaylistVideo(id, itemId);
+export const reorderPlaylist = (id: number, itemIds: number[]) => bindings().ReorderPlaylist(id, itemIds);
+export const loadSelectedPlaylistId = () => bindings().LoadSelectedPlaylistID();
+export const saveSelectedPlaylistId = (id: number) => bindings().SaveSelectedPlaylistID(id);
+export const previewYouTubePlaylist = (url: string) => bindings().PreviewYouTubePlaylist(url);
+export const importYouTubePlaylist = (preview: YouTubePlaylistPreview) => bindings().ImportYouTubePlaylist(preview);

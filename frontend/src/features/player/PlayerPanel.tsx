@@ -7,6 +7,7 @@ import { appendToQueue, canonicalVideoUrl, defaultPlaybackState, formatSeconds, 
 import type { PlaybackState, RepeatMode } from './playerModel';
 import YouTubeFrame from './YouTubeFrame';
 import type { FrameHandle } from './YouTubeFrame';
+import type { PlaylistPlayRequest } from '../playlists/playlistModel';
 
 const { Text, Title } = Typography;
 const REPEAT_OPTIONS: { label: string; value: RepeatMode }[] = [
@@ -15,7 +16,7 @@ const REPEAT_OPTIONS: { label: string; value: RepeatMode }[] = [
   { label: '전체 반복', value: 'all' },
 ];
 
-export default function PlayerPanel() {
+export default function PlayerPanel({ playRequest }: { playRequest?: PlaylistPlayRequest | null }) {
   const [state, setState] = useState<PlaybackState>(defaultPlaybackState);
   const [hydrated, setHydrated] = useState(false);
   const [url, setUrl] = useState('');
@@ -25,6 +26,8 @@ export default function PlayerPanel() {
   const [status, setStatus] = useState(-1);
   const [ready, setReady] = useState(false);
   const [autoPlayNew, setAutoPlayNew] = useState(false);
+  const [loadNonce, setLoadNonce] = useState(0);
+  const handledRequestRef = useRef<number | null>(null);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const playerRef = useRef<FrameHandle>(null);
@@ -63,6 +66,25 @@ export default function PlayerPanel() {
     });
     return () => { disposed = true; };
   }, [update]);
+
+  // Loading a saved list replaces only the temporary queue; playlist contents remain independent.
+  useEffect(() => {
+    if (!hydrated || !playRequest || handledRequestRef.current === playRequest.token || !playRequest.videos.length) return;
+    handledRequestRef.current = playRequest.token;
+    const previous = stateRef.current;
+    const next: PlaybackState = {
+      ...previous, queue: playRequest.videos,
+      currentIndex: Math.max(0, Math.min(playRequest.startIndex, playRequest.videos.length - 1)),
+      positionSeconds: 0,
+    };
+    historyRef.current = [];
+    shufflePoolRef.current = makeShufflePool(next.queue.length, next.currentIndex);
+    lastRecordedSecond.current = -1;
+    setAutoPlayNew(true);
+    setLoadNonce(value => value + 1);
+    setStatus(-1); setCurrentTime(0); setDuration(0); setPlayerError('');
+    update(next);
+  }, [hydrated, playRequest, update]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -218,7 +240,7 @@ export default function PlayerPanel() {
         {hydrated && current ? (
           <>
             <div className="player-video-shell">
-              <YouTubeFrame ref={playerRef} videoId={current.id} selectionKey={`${state.currentIndex}:${current.id}`} autoplay={autoPlayNew} startSeconds={state.positionSeconds}
+              <YouTubeFrame ref={playerRef} videoId={current.id} selectionKey={`${loadNonce}:${state.currentIndex}:${current.id}`} autoplay={autoPlayNew} startSeconds={state.positionSeconds}
                 volume={state.volume} onStatus={handleStatus} onError={setPlayerError}
                 onTitle={handleTitle} onReady={() => setReady(true)} />
             </div>
@@ -266,7 +288,7 @@ export default function PlayerPanel() {
           historyRef.current = []; shufflePoolRef.current = [];
           setReady(false); setPlayerError(''); setStatus(-1);
         }}>전체 비우기</Button>}>
-        <Text type="secondary" className="player-queue-note">이 목록은 임시 재생 큐입니다. 여러 로컬 플레이리스트 관리는 Phase 3에서 추가합니다.</Text>
+        <Text type="secondary" className="player-queue-note">이 목록은 임시 재생 큐입니다. 로컬 플레이리스트는 왼쪽 ‘플레이리스트’ 메뉴에서 관리할 수 있습니다.</Text>
         <List dataSource={state.queue} locale={{ emptyText: '재생 대기 중인 영상이 없습니다.' }}
           renderItem={(video, index) => (
             <List.Item className={`player-queue-item ${state.currentIndex === index ? 'is-current' : ''}`}

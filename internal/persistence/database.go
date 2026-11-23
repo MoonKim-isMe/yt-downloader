@@ -79,7 +79,38 @@ func Open(path string) (*Database, error) {
 		conn.Close()
 		return nil, err
 	}
-	return &Database{db: conn, path: path}, nil
+	// Version 3: independently editable local playlists; they never mutate YouTube originals.
+	for _, query := range []string{
+		`CREATE TABLE IF NOT EXISTS playlists (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            source_id TEXT NOT NULL DEFAULT '',
+            source_url TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )`,
+		`CREATE TABLE IF NOT EXISTS playlist_items (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            playlist_id INTEGER NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
+            video_id TEXT NOT NULL,
+            title TEXT NOT NULL,
+            position INTEGER NOT NULL,
+            added_at TEXT NOT NULL,
+            UNIQUE(playlist_id, video_id)
+        )`,
+		`CREATE INDEX IF NOT EXISTS idx_playlist_items_order ON playlist_items(playlist_id, position, id)`,
+		`CREATE TABLE IF NOT EXISTS playlist_selection (id INTEGER PRIMARY KEY CHECK(id = 1), playlist_id INTEGER NOT NULL DEFAULT 0)`,
+	} {
+		if _, err = conn.Exec(query); err != nil {
+			conn.Close()
+			return nil, err
+		}
+	}
+	if _, err = conn.Exec(`INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (3, ?)`, time.Now().UTC().Format(time.RFC3339)); err != nil {
+		conn.Close()
+		return nil, err
+	}
+	return &Database{db: conn, path: path}
 }
 
 func (d *Database) Path() string { return d.path }

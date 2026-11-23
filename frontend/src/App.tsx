@@ -3,6 +3,9 @@ import { useEffect, useState } from 'react';
 
 import SettingsPanel from './features/settings/SettingsPanel';
 import PlayerPanel from './features/player/PlayerPanel';
+import PlaylistPanel from './features/playlists/PlaylistPanel';
+import type { LocalPlaylist, PlaylistPlayRequest } from './features/playlists/playlistModel';
+import { toQueueVideos } from './features/playlists/playlistModel';
 import { getBootstrap } from './lib/backend';
 import type { Bootstrap } from './types/app';
 
@@ -20,6 +23,7 @@ export default function App() {
   const [bootstrap,setBootstrap] = useState<Bootstrap | null>(null);
   const [error,setError] = useState('');
   const [section,setSection] = useState<Section>('player');
+  const [playlistRequest, setPlaylistRequest] = useState<PlaylistPlayRequest | null>(null);
 
   useEffect(() => {
     let disposed = false;
@@ -32,6 +36,11 @@ export default function App() {
   const systemDark = typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches;
   const isDark = scheme === 'dark' || (scheme === 'system' && systemDark);
   const selection = sections.find(item => item.key === section) ?? sections[0];
+
+  const playPlaylist = (playlist: LocalPlaylist, startIndex: number) => {
+    setPlaylistRequest(prev => ({ token: (prev?.token ?? 0) + 1, videos: toQueueVideos(playlist), startIndex }));
+    setSection('player');
+  };
 
   return (
     <ConfigProvider theme={{algorithm:isDark ? theme.darkAlgorithm:theme.defaultAlgorithm,token:{fontSize:14,borderRadius:8,colorPrimary:'#4a72cb'}}}>
@@ -53,11 +62,12 @@ export default function App() {
             {bootstrap && section === 'settings' ? (
               <SettingsPanel bootstrap={bootstrap} onSaved={settings => setBootstrap(current => current ? {...current,settings}:current)} />
             ) : null}
-            {bootstrap && section === 'player' ? <PlayerPanel /> : null}
-            {bootstrap && section !== 'settings' && section !== 'player' ? (
+            {bootstrap && section === 'player' ? <PlayerPanel playRequest={playlistRequest} /> : null}
+            {bootstrap && section === 'playlists' ? <PlaylistPanel onPlay={playPlaylist} /> : null}
+            {bootstrap && section === 'downloads' ? (
               <div className="placeholder-card">
                 <Title level={3}>{selection.label}</Title>
-                <Text type="secondary">이 영역은 Phase {section==='player'?'2':section==='playlists'?'3':'4'}에서 구현합니다.</Text>
+                <Text type="secondary">이 영역은 Phase 4에서 구현합니다.</Text>
                 <div className="placeholder-actions"><Button onClick={() => setSection('settings')}>실행 환경 및 설정 확인</Button></div>
               </div>
             ) : null}

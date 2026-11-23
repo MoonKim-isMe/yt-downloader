@@ -2,7 +2,7 @@
 
 Wails v2.15 + Go 1.25 + React 19 기반 Windows 데스크톱 애플리케이션입니다.
 
-> 현재 상태: Phase 2 플레이어 코드 구현 중이며 Windows WebView2 통합 검증 전입니다. 로컬 플레이리스트와 다운로드는 후속 Phase에서 진행합니다.
+> 현재 상태: Phase 1 기반, Phase 2 플레이어 및 Phase 3 로컬 플레이리스트 코드 구현. Windows 통합 검증은 아직 필요합니다.
 > 다운로드 기능을 배포할 때는 콘텐츠 사용 권한 및 YouTube 정책을 별도로 확인해야 합니다.
 
 ## 기술 구성
@@ -60,6 +60,7 @@ corepack yarn build
 
 `DEVELOPMENT_PLAN.md`의 YTP 작업 번호를 참고하세요. YouTube 재생 호환성은 Phase 0에서 별도로 검증해야 합니다.
 
+
 ## Phase 2 — YouTube 플레이어 (통합 검증 전)
 
 - **플레이어** 메뉴에서 YouTube `watch`, `youtu.be`, `shorts`, `live`, `embed` 영상 URL을 재생 큐에 추가합니다. YouTube 플레이리스트 URL의 일괄 가져오기는 Phase 3에서 구현합니다.
@@ -78,3 +79,23 @@ go test ./...
 ```
 
 `yarn typecheck`, `yarn build`, Windows `wails dev` 및 Portable 빌드는 실제 Windows 개발 환경에서 검증해야 합니다.
+
+## Phase 3 — 로컬 플레이리스트 (Windows 검증 전)
+
+- **플레이리스트** 메뉴에서 로컬 목록을 생성·이름 변경·삭제하고, YouTube 영상 URL을 추가하거나 제거합니다.
+- 목록 내 영상은 드래그 또는 위·아래 버튼으로 순서를 변경합니다. 순서는 SQLite에서 관리하며 최대 100개 목록과 목록당 500개 영상으로 제한합니다.
+- 목록 전체 또는 특정 영상을 누르면 기존 **플레이어**의 임시 재생 큐로 전달하여 재생하며, 로컬 목록 자체는 변경되지 않습니다.
+- YouTube 재생목록 URL을 입력하면 yt-dlp `--flat-playlist --dump-single-json`으로 **메타데이터만 조회**합니다. 별도의 다운로드는 수행하지 않습니다.
+- 이미 가져온 원본의 변경사항을 분석하면 새로 추가된 영상과 원본에서 사라진 로컬 영상을 표시합니다. **새 영상만 추가**를 명시적으로 선택하는 경우에만 기존 로컬 목록에 추가하며 삭제·순서 변경은 자동으로 덮어쓰지 않습니다.
+- 목록 및 마지막 선택한 목록은 SQLite `schema_migrations` v3에 저장됩니다. 기존 앱 설정과 재생 큐 상태는 유지됩니다.
+
+단위 테스트:
+
+```powershell
+cd frontend
+node --experimental-strip-types --test tests/playerModel.test.mjs tests/playlistModel.test.mjs
+cd ..
+go test ./...
+```
+
+공개 YouTube 재생목록 분석은 실행 가능한 yt-dlp가 설치되어 있어야 합니다. 비공개/삭제/임베드 차단 영상은 가져오기나 재생이 제한될 수 있습니다.
