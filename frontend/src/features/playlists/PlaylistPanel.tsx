@@ -7,17 +7,18 @@ import {
   reorderPlaylist, saveSelectedPlaylistId,
 } from '../../lib/backend';
 import { parseYouTubeVideoUrl } from '../player/playerModel';
+import type { QueueVideo } from '../player/playerModel';
 import type { LocalPlaylist, YouTubePlaylistPreview } from './playlistModel';
 import { comparePlaylistSource, reorderItemIds } from './playlistModel';
 
 const { Text, Title } = Typography;
 
-type Props = { onPlay: (playlist: LocalPlaylist, index: number) => void };
+type Props = { onPlay: (playlist: LocalPlaylist, index: number) => void; onDownload?: (videos: QueueVideo[]) => void };
 type EditorMode = 'create' | 'rename' | null;
 
 function errorText(error: unknown) { return error instanceof Error ? error.message : String(error); }
 
-export default function PlaylistPanel({ onPlay }: Props) {
+export default function PlaylistPanel({ onPlay, onDownload }: Props) {
   const [lists, setLists] = useState<LocalPlaylist[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
@@ -167,7 +168,8 @@ export default function PlaylistPanel({ onPlay }: Props) {
             </Space>}>
             <div className="playlist-heading-row">
               <Text type="secondary">저장된 순서대로 재생합니다. 원본 YouTube 목록과는 독립적으로 편집됩니다.</Text>
-              <Button type="primary" disabled={!selected.items.length || actionsDisabled} onClick={() => onPlay(selected, 0)}>전체 재생</Button>
+              <Space wrap><Button disabled={!selected.items.length || actionsDisabled} onClick={() => onDownload?.(selected.items.map(item => ({id:item.videoId,title:item.title})))}>전체 다운로드</Button>
+              <Button type="primary" disabled={!selected.items.length || actionsDisabled} onClick={() => onPlay(selected, 0)}>전체 재생</Button></Space>
             </div>
             {selected.sourceUrl ? <div className="playlist-source-row"><a href={selected.sourceUrl} rel="noreferrer" target="_blank">원본 재생목록 보기</a><Button size="small" loading={analyzing} disabled={busy} onClick={() => void analyze(selected.sourceUrl!)}>원본 변경 확인</Button></div> : null}
             <Space.Compact block className="playlist-add-row">
@@ -180,6 +182,7 @@ export default function PlaylistPanel({ onPlay }: Props) {
                 <List.Item className="playlist-video-item" key={item.id}
                   actions={[
                     <Button key="play" type="link" size="small" onClick={() => onPlay(selected, index)}>재생</Button>,
+                    <Button key="download" type="link" size="small" onClick={() => onDownload?.([{id:item.videoId,title:item.title}])}>다운로드</Button>,
                     <Button key="up" type="text" size="small" title="위로 이동" aria-label={`${item.title} 위로 이동`} disabled={actionsDisabled || index === 0} onClick={() => move(item.id, selected.items[index-1].id)}>↑</Button>,
                     <Button key="down" type="text" size="small" title="아래로 이동" aria-label={`${item.title} 아래로 이동`} disabled={actionsDisabled || index === selected.items.length-1} onClick={() => move(item.id, selected.items[index+1].id)}>↓</Button>,
                     <Button key="remove" type="text" danger size="small" disabled={actionsDisabled} onClick={() => void removeVideo(item.id)}>제거</Button>,

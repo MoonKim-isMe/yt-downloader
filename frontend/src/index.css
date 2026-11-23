@@ -82,3 +82,35 @@ body { font-family: 'Segoe UI', 'Malgun Gothic', sans-serif; }
 .playlist-preview-list .ant-list-item { gap:12px; }
 .playlist-preview-bottom { margin-top:14px; }
 @media(max-width:1020px){.playlist-layout{grid-template-columns:1fr;}.playlist-sidebar{min-height:0;}.playlist-details{gap:16px;}}
+
+
+/* Phase 4: downloader, batch selection and durable task progress */
+.download-layout { display:flex; flex-direction:column; gap:20px; }
+.download-setup { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px; align-items:start; }
+.download-alert { margin-bottom:0; }
+.download-spacing { margin-bottom:12px; }
+.download-subtitle { display:block; font-size:13px; margin-bottom:10px; }
+.download-selection-actions { margin:12px 0; }
+.download-playlist-scroll { max-height:260px; overflow:auto; border:1px solid rgba(130,140,160,.15); border-radius:9px; padding:5px 12px; }
+.download-playlist-item { padding:8px 0; border-bottom:1px solid rgba(130,140,160,.1); }
+.download-playlist-item:last-child { border-bottom:0; }
+.download-playlist-item .ant-checkbox-wrapper { width:100%; }
+.download-playlist-item .ant-typography { max-width:230px; display:inline-block; vertical-align:middle; }
+.download-pending-list { max-height:390px; overflow:auto; }
+.download-title-wrap { min-width:0;display:flex;flex-direction:column;gap:3px; }
+.download-title-wrap .ant-typography { max-width:300px; }
+.download-title-wrap .ant-typography:last-child { font-size:12px; }
+.download-option-label { display:block; font-size:13px; margin-bottom:6px; }
+.download-segment-controls { margin-top:10px; }
+.download-segment-controls .ant-input { width:120px; }
+.download-settings-note { font-size:13px;overflow-wrap:anywhere; }
+.download-task-row { align-items:flex-start!important; gap:12px; }
+.download-task-details { min-width:0; flex:1;display:flex;flex-direction:column;gap:7px; }
+.download-task-progress { width:100%;max-width:440px; }
+.download-task-progress .ant-progress { margin:0; }
+.download-task-progress .ant-typography { display:block; font-size:13px; }
+.download-task-path { display:block; font-size:13px; overflow-wrap:anywhere; }
+.download-task-error { display:block; font-size:13px; }
+.download-notice { margin-top:20px; }
+@media(max-width:1450px){.download-setup{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(max-width:920px){.download-setup{grid-template-columns:1fr;}}

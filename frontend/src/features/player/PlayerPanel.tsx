@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getPlaybackState, savePlaybackState } from '../../lib/backend';
 import { appendToQueue, canonicalVideoUrl, defaultPlaybackState, formatSeconds, makeShufflePool,
   nextQueueIndex, parseYouTubeVideoUrl, removeFromQueue } from './playerModel';
-import type { PlaybackState, RepeatMode } from './playerModel';
+import type { PlaybackState, QueueVideo, RepeatMode } from './playerModel';
 import YouTubeFrame from './YouTubeFrame';
 import type { FrameHandle } from './YouTubeFrame';
 import type { PlaylistPlayRequest } from '../playlists/playlistModel';
@@ -16,7 +16,7 @@ const REPEAT_OPTIONS: { label: string; value: RepeatMode }[] = [
   { label: '전체 반복', value: 'all' },
 ];
 
-export default function PlayerPanel({ playRequest }: { playRequest?: PlaylistPlayRequest | null }) {
+export default function PlayerPanel({ playRequest, onDownload }: { playRequest?: PlaylistPlayRequest | null; onDownload?: (videos: QueueVideo[]) => void }) {
   const [state, setState] = useState<PlaybackState>(defaultPlaybackState);
   const [hydrated, setHydrated] = useState(false);
   const [url, setUrl] = useState('');
@@ -246,7 +246,7 @@ export default function PlayerPanel({ playRequest }: { playRequest?: PlaylistPla
             </div>
             <div className="player-video-details">
               <Text strong className="player-video-title">{current.title === current.id ? `영상 ${current.id}` : current.title}</Text>
-              <a href={canonicalVideoUrl(current.id)} target="_blank" rel="noreferrer">YouTube에서 보기</a>
+              <Space wrap><Button size="small" onClick={() => onDownload?.([current])}>이 영상 다운로드</Button><a href={canonicalVideoUrl(current.id)} target="_blank" rel="noreferrer">YouTube에서 보기</a></Space>
             </div>
             <div className="player-timeline">
               <Text type="secondary">{formatSeconds(currentTime)}</Text>
@@ -294,6 +294,7 @@ export default function PlayerPanel({ playRequest }: { playRequest?: PlaylistPla
             <List.Item className={`player-queue-item ${state.currentIndex === index ? 'is-current' : ''}`}
               actions={[
                 <Button key="play" type="link" size="small" onClick={() => changeSelection(index)}>{state.currentIndex === index ? '선택됨' : '재생'}</Button>,
+                <Button key="download" type="text" size="small" onClick={() => onDownload?.([video])}>다운로드</Button>,
                 <Button key="remove" type="text" size="small" danger onClick={() => remove(index)}>제거</Button>,
               ]}>
               <List.Item.Meta title={<Space size={6}><Text ellipsis className="player-queue-title">{video.title === video.id ? `영상 ${video.id}` : video.title}</Text>{state.currentIndex === index ? <Tag color="processing">재생 중</Tag> : null}</Space>}

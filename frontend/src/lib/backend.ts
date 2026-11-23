@@ -1,9 +1,15 @@
+import type { DownloadRequest, DownloadTask } from '../features/downloads/downloadModel';
 import type { PlaybackState, QueueVideo } from '../features/player/playerModel';
 import type { LocalPlaylist, YouTubePlaylistPreview } from '../features/playlists/playlistModel';
 import type { AppSettings, Bootstrap, ToolchainStatus } from '../types/app';
 
 type AppBindings = {
   GetBootstrap(): Promise<Bootstrap>;
+  EnqueueDownloads(items: DownloadRequest[]): Promise<DownloadTask[]>;
+  ListDownloads(): Promise<DownloadTask[]>;
+  CancelDownload(id: string): Promise<void>;
+  CancelAllDownloads(): Promise<number>;
+  RetryDownload(id: string): Promise<DownloadTask>;
   ListPlaylists(): Promise<LocalPlaylist[]>;
   CreatePlaylist(name: string): Promise<LocalPlaylist>;
   RenamePlaylist(id: number, name: string): Promise<LocalPlaylist>;
@@ -55,3 +61,9 @@ export const loadSelectedPlaylistId = () => bindings().LoadSelectedPlaylistID();
 export const saveSelectedPlaylistId = (id: number) => bindings().SaveSelectedPlaylistID(id);
 export const previewYouTubePlaylist = (url: string) => bindings().PreviewYouTubePlaylist(url);
 export const importYouTubePlaylist = (preview: YouTubePlaylistPreview) => bindings().ImportYouTubePlaylist(preview);
+
+export const enqueueDownloads = (items: DownloadRequest[]) => bindings().EnqueueDownloads(items);
+export const listDownloads = () => bindings().ListDownloads();
+export const cancelDownload = (id: string) => bindings().CancelDownload(id);
+export const cancelAllDownloads = () => bindings().CancelAllDownloads();
+export const retryDownload = (id: string) => bindings().RetryDownload(id);
