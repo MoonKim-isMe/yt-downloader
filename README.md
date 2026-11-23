@@ -2,7 +2,7 @@
 
 Wails v2.15 + Go 1.25 + React 19 기반 Windows 데스크톱 애플리케이션입니다.
 
-> 현재 상태: Phase 1 기반, Phase 2 플레이어 및 Phase 3 로컬 플레이리스트 코드 구현. Windows 통합 검증은 아직 필요합니다.
+> 현재 상태: Phase 1~3 앱 기반·플레이어·로컬 플레이리스트 및 Phase 4 다운로드 엔진 코드 구현. Windows 통합 검증은 아직 필요합니다.
 > 다운로드 기능을 배포할 때는 콘텐츠 사용 권한 및 YouTube 정책을 별도로 확인해야 합니다.
 
 ## 기술 구성
@@ -10,7 +10,7 @@ Wails v2.15 + Go 1.25 + React 19 기반 Windows 데스크톱 애플리케이션�
 - Wails v2.15 / Go 1.25+
 - React 19, TypeScript, Ant Design v5, Tailwind CSS v4, Vite 5, Yarn 4
 - SQLite (`modernc.org/sqlite`)
-- 이후 개발: YouTube IFrame Player API, yt-dlp, Deno, FFmpeg/FFprobe
+- YouTube IFrame Player API, yt-dlp, Deno, FFmpeg/FFprobe
 
 ## Windows 개발 환경
 
@@ -99,3 +99,26 @@ go test ./...
 ```
 
 공개 YouTube 재생목록 분석은 실행 가능한 yt-dlp가 설치되어 있어야 합니다. 비공개/삭제/임베드 차단 영상은 가져오기나 재생이 제한될 수 있습니다.
+
+## Phase 4 — 다운로드 관리자 (Windows 검증 전)
+
+- **플레이어**의 영상 또는 **플레이리스트**의 개별/전체 영상에서 **다운로드** 탭으로 이동합니다. 다운로드 탭에서 별도로 YouTube 영상 URL을 입력하거나, 로컬 목록에서 원하는 영상을 선택할 수도 있습니다.
+- 영상(MP4/MKV/WebM)과 MP3, 분할 가속 1/2/4/8, KiB/s 속도 제한, 영상 한 건의 시작·종료 구간 지정 다운로드를 지원하는 yt-dlp 명령을 구성합니다.
+- **다운로드 탭**은 작업별 대기·진행·완료·실패·취소, 실시간 속도·용량·ETA, 개별/전체 취소와 실패 작업 재시도, 최종 파일 경로 복사를 지원합니다.
+- 기본 저장 위치와 동시 다운로드 수는 설정 화면을 따릅니다. 동시 실행 수를 변경하면 진행 중인 작업을 중단하지 않고 이후 실행 슬롯부터 반영합니다.
+- 종료 시 취소된 작업과 미완료 작업, 완료·실패 이력은 SQLite `schema_migrations` v4에 저장합니다. 예기치 않은 종료로 남은 작업은 다음 실행에서 실패 상태로 복원되어 사용자가 재시도할 수 있습니다.
+- yt-dlp에서 나온 제목과 업로드 날짜를 FFmpeg stream copy로 MP3 `album`/`date` 태그에 기록합니다. 메타데이터 기록 실패 시 생성된 MP3를 보존하고 오류를 표시합니다.
+- 파일명 충돌 방지, YouTube 영상 ID 검증, 동일한 작업의 중복 진행 방지, stdout/stderr의 민감한 서명 URL 비노출에 주의합니다.
+- 일반 다운로드 실패는 yt-dlp의 기본 재시도(HTTP/fragment 각 최대 3회)와 수동 작업 재시도로 처리합니다. CHZZK 전용 서명 HLS 복구 코드는 YouTube에 사용하지 않습니다. 인증 및 스트림별 대체 다운로드는 Phase 5입니다.
+
+### Phase 4 순수 로직 테스트
+
+```powershell
+# 작업 큐, yt-dlp 명령/진행률, 입력 검증, 기존 순수 Go 패키지
+$env:GO111MODULE = "off"
+go test ./internal/downloader ./internal/playlist ./internal/settings ./internal/toolchain ./internal/playback
+# 프론트엔드 모델
+node --experimental-strip-types --test frontend/tests/*.test.mjs
+```
+
+> 실제 Windows Wails에서 YouTube 다운로드와 MP3 메타데이터 동작은 아직 확인하지 않았습니다. 공개 서비스 배포 시에는 YouTube 정책 및 콘텐츠 권리를 검토해야 합니다.

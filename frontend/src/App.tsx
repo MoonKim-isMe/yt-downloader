@@ -1,9 +1,12 @@
-import { Alert, Button, ConfigProvider, Layout, Menu, Spin, Typography, theme } from 'antd';
+import { Alert, ConfigProvider, Layout, Menu, Spin, Typography, theme } from 'antd';
 import { useEffect, useState } from 'react';
 
 import SettingsPanel from './features/settings/SettingsPanel';
 import PlayerPanel from './features/player/PlayerPanel';
 import PlaylistPanel from './features/playlists/PlaylistPanel';
+import DownloadPanel from './features/downloads/DownloadPanel';
+import type { DownloadSelection } from './features/downloads/downloadModel';
+import type { QueueVideo } from './features/player/playerModel';
 import type { LocalPlaylist, PlaylistPlayRequest } from './features/playlists/playlistModel';
 import { toQueueVideos } from './features/playlists/playlistModel';
 import { getBootstrap } from './lib/backend';
@@ -24,6 +27,7 @@ export default function App() {
   const [error,setError] = useState('');
   const [section,setSection] = useState<Section>('player');
   const [playlistRequest, setPlaylistRequest] = useState<PlaylistPlayRequest | null>(null);
+  const [downloadSelection, setDownloadSelection] = useState<DownloadSelection | null>(null);
 
   useEffect(() => {
     let disposed = false;
@@ -40,6 +44,11 @@ export default function App() {
   const playPlaylist = (playlist: LocalPlaylist, startIndex: number) => {
     setPlaylistRequest(prev => ({ token: (prev?.token ?? 0) + 1, videos: toQueueVideos(playlist), startIndex }));
     setSection('player');
+  };
+
+  const prepareDownload = (videos: QueueVideo[]) => {
+    setDownloadSelection(previous => ({token:(previous?.token ?? 0) + 1,videos}));
+    setSection('downloads');
   };
 
   return (
@@ -62,14 +71,11 @@ export default function App() {
             {bootstrap && section === 'settings' ? (
               <SettingsPanel bootstrap={bootstrap} onSaved={settings => setBootstrap(current => current ? {...current,settings}:current)} />
             ) : null}
-            {bootstrap && section === 'player' ? <PlayerPanel playRequest={playlistRequest} /> : null}
-            {bootstrap && section === 'playlists' ? <PlaylistPanel onPlay={playPlaylist} /> : null}
+            {bootstrap && section === 'player' ? <PlayerPanel playRequest={playlistRequest} onDownload={prepareDownload} /> : null}
+            {bootstrap && section === 'playlists' ? <PlaylistPanel onPlay={playPlaylist} onDownload={prepareDownload} /> : null}
             {bootstrap && section === 'downloads' ? (
-              <div className="placeholder-card">
-                <Title level={3}>{selection.label}</Title>
-                <Text type="secondary">이 영역은 Phase 4에서 구현합니다.</Text>
-                <div className="placeholder-actions"><Button onClick={() => setSection('settings')}>실행 환경 및 설정 확인</Button></div>
-              </div>
+              <DownloadPanel selection={downloadSelection} defaultFolder={bootstrap.settings.downloadDir}
+                concurrentDownloads={bootstrap.settings.concurrentDownloads} />
             ) : null}
           </Content>
         </Layout>

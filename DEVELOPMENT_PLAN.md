@@ -2,7 +2,7 @@
 
 기준 플랫폼: Windows 10/11 x64 · Wails v2.15 · Go 1.25+ · React 19
 
-> 이 파일은 GitHub 저장소 미접근(404) 상태에서 작성된 **로컬 Phase 1 초안**입니다. 원격 PR 및 Windows 환경 검증을 완료하기 전까지 Phase 1 작업을 완료로 처리하지 않습니다.
+> Phase 1~3의 구현 PR은 `main`에 반영되었으나 Windows Wails 통합 검증은 여전히 필요합니다. Phase 4 다운로드 엔진 코드를 구현하고 로컬 단위 테스트를 수행했습니다. CI는 사용자 승인 없이 실행하지 않습니다.
 
 ## Phase 0 — 기술 타당성 검증 (미착수)
 
@@ -91,16 +91,38 @@
 
 > 재생목록별 최대 500개 영상/전체 최대 100개 목록. 가져오기는 기존 영상을 다운로드하지 않고 메타데이터만 조회합니다. 최대 영상 수를 초과하는 원본은 잘라 가져오며, 이때 원본 전체와 비교할 수 없음을 UI에 표시합니다. 플레이리스트 원본을 변경하거나 인증/제한을 우회하지 않습니다.
 
-## Phase 4 — 다운로드 엔진 이식 (미착수)
+## Phase 4 — 다운로드 엔진 이식 (코드 구현 · Windows 통합 검증 대기)
 
-- [ ] **YTP-401** 기존 Go 다운로드 엔진의 공통 부분 이식
-- [ ] **YTP-402** YouTube 문자열 영상 ID 대응
-- [ ] **YTP-403** 개별 동영상/MP3
-- [ ] **YTP-404** 전체/선택 일괄 다운로드
-- [ ] **YTP-405** Queue·동시 실행·가속·속도 제한
-- [ ] **YTP-406** 구간 다운로드
-- [ ] **YTP-407** MP3 메타데이터
-- [ ] **YTP-408** 다운로드 진행·취소·복구 UI
+### Unit A: 공통 다운로드 실행 엔진
+
+- [ ] **YTP-401** CHZZK Downloader의 공통 yt-dlp 명령/진행률/큐 구조를 YouTube용 Go 패키지로 이식 — 입력 검증·실행·재시도·취소의 순수 Go 테스트 통과, 실제 도구 실행 검증 대기
+- [ ] **YTP-402** YouTube 문자열 영상 ID 및 URL 지원 — 11자 영상 ID 검증·공식 URL 조합 테스트 통과, YouTube 실 다운로드 검증 대기
+- [ ] **YTP-403** 개별 VOD/MP3 다운로드 — MP4/MKV/WebM 및 MP3 추출 명령·출력 파일 확인 구현, 실제 변환 검증 대기
+
+### Unit B: 일괄 요청 및 동시 실행 제어
+
+- [ ] **YTP-404** 로컬 재생목록 영상 전체·선택 다운로드 및 플레이어 개별 다운로드 — 다운로드 탭 UI·Go Wails API 연결 구현, 실기 검증 대기
+- [ ] **YTP-405** Queue 동시 실행·1/2/4/8 조각 다운로드·속도 제한·실시간 동시 실행 수 변경 — 큐/명령 단위 테스트 통과, 대량 다운로드 검증 대기
+
+### Unit C: 구간 및 MP3 메타데이터
+
+- [ ] **YTP-406** 시작·종료 시각으로 영상/MP3 구간 다운로드 — `--download-sections` 명령 및 시각 검증 테스트 통과, 실제 파일 구간 검증 대기
+- [ ] **YTP-407** MP3 앨범/날짜 기록 — yt-dlp 제목·업로드 날짜를 FFmpeg stream copy 메타데이터로 반영하고 실패 시 원본 파일 보존, Windows 실기 검증 대기
+
+### Unit D: 다운로드 관리자 UI 및 작업 복원
+
+- [ ] **YTP-408** 다운로드 대기·진행·완료·실패·취소, 개별/전체 취소, 재시도, 파일 경로/진행률/ETA 표시, SQLite 작업 이력 v4 및 앱 종료 후 미완료 작업을 재시도 가능한 상태로 복원 — 모델/경합 방지 테스트 통과, Windows 실기 검증 대기
+
+**Phase 4 완료 조건**
+
+1. Windows Wails에서 영상·MP3 개별/선택/전체 다운로드 정상 동작
+2. 분할 다운로드·속도 제한·실시간 동시 실행 수 변경 및 취소 테스트
+3. 영상과 MP3 구간 저장, MP3 앨범·날짜 확인
+4. 재시작 후 완료 이력 보존, 중단 작업 재시도 및 중복 다운로드 방지 확인
+5. `go test ./...`, `yarn typecheck`, `yarn build`, Windows Wails 빌드 통과
+6. `main` 기반 `gpt-feature/` 브랜치와 한글 커밋·PR 생성. CI는 사전 승인 없이 실행하지 않음
+
+> CHZZK 전용 `sourceURL`·서명 HLS 처리는 YouTube에 이식하지 않습니다. yt-dlp 기본 재시도와 작업 재등록은 Phase 4 범위이며, 인증 프로필 및 YouTube 스트림별 HLS/DASH 대체 처리·복구는 Phase 5에서 다룹니다. 권한이 있는 콘텐츠만 다운로드합니다.
 
 ## Phase 5 — 인증 및 복구 (미착수)
 
@@ -132,3 +154,8 @@
 
 - 2026-11-23 Phase 3: `GO111MODULE=off go test ./internal/playlist ./internal/settings ./internal/toolchain` 및 `go vet` 통과. 프론트엔드 순수 모델 테스트(기존 Phase 2 포함) 10개 통과. TS/TSX 구문 검사 통과.
 - 2026-11-23 Phase 3: SQLite 드라이버/ Wails / React 의존성 및 Windows WebView2 테스트가 없는 현재 환경에서 통합 빌드 미검증. CI 실행하지 않음.
+
+- 2026-11-23 Phase 4: `GO111MODULE=off go test -race ./internal/downloader`, `GO111MODULE=off go vet ./internal/downloader` 통과. 기존 순수 Go 패키지(`playlist`, `settings`, `toolchain`, `playback`) 단위 테스트 및 vet 통과.
+- 2026-11-23 Phase 4: `node --experimental-strip-types --test frontend/tests/*.test.mjs` 15건 통과. 변경 TS/TSX TypeScript transpile 구문 진단 0건.
+- 2026-11-23 Phase 4: `GOTOOLCHAIN=local go test ./...` 실행 불가 — Go 1.25 요구 대비 현지 Go 1.23.2. React/Ant Design 의존성 미설치로 `yarn typecheck`/`yarn build`, Windows Wails 실기 및 SQLite v4 통합 테스트 미검증.
+- 2026-11-23 Phase 4: 인증·전용 서명 스트림 우회 로직을 추가하지 않고 일반 재시도만 구현. CI 실행하지 않음.

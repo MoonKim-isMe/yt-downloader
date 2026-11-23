@@ -110,6 +110,20 @@ func Open(path string) (*Database, error) {
 		conn.Close()
 		return nil, err
 	}
+	// Version 4: durable task progress and retryable interrupted downloads.
+	if _, err = conn.Exec(`CREATE TABLE IF NOT EXISTS download_tasks (
+		id TEXT PRIMARY KEY,
+		json_value TEXT NOT NULL,
+		revision INTEGER NOT NULL,
+		created_at TEXT NOT NULL
+	)`); err != nil {
+		conn.Close()
+		return nil, err
+	}
+	if _, err = conn.Exec(`INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (4, ?)`, time.Now().UTC().Format(time.RFC3339)); err != nil {
+		conn.Close()
+		return nil, err
+	}
 	return &Database{db: conn, path: path}
 }
 

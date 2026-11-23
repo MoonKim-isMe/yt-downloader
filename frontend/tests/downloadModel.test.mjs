@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { appendUnique, buildRequests, formatBytes, parseSegment, parseTimestamp } from '../src/features/downloads/downloadModel.ts';
+const first = {id:'dQw4w9WgXcQ',title:'Sample'};
+const second = {id:'M7lc1UVf-VE',title:'Video 2'};
+
+test('download selection deduplicates video IDs', () => {
+  assert.deepEqual(appendUnique([first],[first,second]),[first,second]);
+  assert.throws(()=>appendUnique([],[{id:'../../etc',title:'X'}]));
+});
+test('accepts timestamps in MM:SS and HH:MM:SS', () => {
+  assert.equal(parseTimestamp('01:20'),80);
+  assert.equal(parseTimestamp('1:02:03'),3723);
+  assert.deepEqual(parseSegment('00:30','01:30'),{startSeconds:30,endSeconds:90});
+});
+test('rejects invalid time selections', () => {
+  for(const entry of ['abc','00:69','12','1:5:78']) assert.throws(()=>parseTimestamp(entry));
+  assert.throws(()=>parseSegment('02:00','01:00'));
+});
+test('builds batch requests and disallows batch segment extraction', () => {
+  const options = {mode:'mp3',format:'mp4',fragments:2,rateLimitKiB:512};
+  const requests=buildRequests([first,second],options);
+  assert.deepEqual(requests.map(r=>r.videoId),[first.id,second.id]);
+  assert.equal(requests[0].format,'mp3');
+  assert.throws(()=>buildRequests([first,second],{...options,segment:{startSeconds:0,endSeconds:30}}));
+});
+test('download size formatting',()=>{
+  assert.equal(formatBytes(1024),'1.0 KiB');
+  assert.equal(formatBytes(0),'0 B');
+});

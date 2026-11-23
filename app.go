@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sync"
 
+	"github.com/MoonKim-isMe/yt-downloader/internal/downloader"
 	"github.com/MoonKim-isMe/yt-downloader/internal/persistence"
 	"github.com/MoonKim-isMe/yt-downloader/internal/playback"
 	"github.com/MoonKim-isMe/yt-downloader/internal/playlist"
@@ -17,6 +18,7 @@ type App struct {
 	mu           sync.RWMutex
 	ctx          context.Context
 	db           *persistence.Database
+	queue        *downloader.Queue
 	settings     settings.AppSettings
 	startupError string
 }
@@ -51,12 +53,40 @@ func (a *App) startup(ctx context.Context) {
 		return
 	}
 	a.settings = stored
+	recovered, err := a.db.ListDownloadTasks()
+	if err != nil {
+		a.startupError = fmt.Sprintf("다운로드 작업 복원 실패: %v", err)
+		return
+	}
+	a.queue = downloader.NewQueue(stored.ConcurrentDownloads, recovered,
+		func(jobCtx context.Context, request downloader.Request, report func(downloader.Progress)) (downloader.Result, error) {
+			tools := toolchain.InspectAll(jobCtx)
+			if !tools.YTDLP.Available || !tools.FFmpeg.Available || !tools.FFprobe.Available || !tools.Deno.Available {
+				return downloader.Result{}, fmt.Errorf("다운로드 도구가 준비되지 않았습니다. 설정에서 도구 상태를 확인해 주세요")
+			}
+			return downloader.Execute(downloader.Tools{YTDLP: tools.YTDLP.Path, Deno: tools.Deno.Path,
+				FFmpeg: tools.FFmpeg.Path, FFprobe: tools.FFprobe.Path})(jobCtx, request, report)
+		},
+		func(task downloader.Task) {
+			// The SQLite revision guard protects against out-of-order updates.
+			_ = a.db.SaveDownloadTask(task)
+			runtime.EventsEmit(ctx, "download:task", task)
+		},
+	)
 	if err := toolchain.EnsureBundledTools(); err != nil {
 		a.startupError = fmt.Sprintf("다운로드 도구 준비 실패: %v", err)
 	}
 }
 
 func (a *App) shutdown(ctx context.Context) {
+	a.mu.Lock()
+	queue := a.queue
+	a.queue = nil
+	a.mu.Unlock()
+	// Cancel subprocesses and wait for state persistence before closing SQLite.
+	if queue != nil {
+		queue.Close()
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.db != nil {
@@ -95,6 +125,9 @@ func (a *App) SaveSettings(value settings.AppSettings) (settings.AppSettings, er
 		return settings.AppSettings{}, err
 	}
 	a.settings = validated
+	if a.queue != nil {
+		_ = a.queue.SetConcurrency(validated.ConcurrentDownloads)
+	}
 	return a.settings, nil
 }
 
@@ -235,4 +268,56 @@ func (a *App) ImportYouTubePlaylist(input playlist.Preview) (playlist.List, erro
 		return playlist.List{}, fmt.Errorf("로컬 데이터베이스에 연결되지 않았습니다")
 	}
 	return a.db.ImportPlaylist(input)
+}
+
+// Download tasks belong to an independent queue; local playlists only provide
+// video IDs, not privileged URLs or executable arguments.
+func (a *App) EnqueueDownloads(items []downloader.Request) ([]downloader.Task, error) {
+	a.mu.RLock()
+	queue := a.queue
+	dir := a.settings.DownloadDir
+	a.mu.RUnlock()
+	if queue == nil {
+		return nil, fmt.Errorf("다운로드 관리자가 초기화되지 않았습니다")
+	}
+	for i := range items {
+		items[i].OutputDir = dir
+	}
+	return queue.Enqueue(items)
+}
+func (a *App) ListDownloads() ([]downloader.Task, error) {
+	a.mu.RLock()
+	queue := a.queue
+	a.mu.RUnlock()
+	if queue == nil {
+		return nil, fmt.Errorf("다운로드 관리자가 초기화되지 않았습니다")
+	}
+	return queue.List(), nil
+}
+func (a *App) CancelDownload(id string) error {
+	a.mu.RLock()
+	queue := a.queue
+	a.mu.RUnlock()
+	if queue == nil {
+		return fmt.Errorf("다운로드 관리자가 초기화되지 않았습니다")
+	}
+	return queue.Cancel(id)
+}
+func (a *App) CancelAllDownloads() (int, error) {
+	a.mu.RLock()
+	queue := a.queue
+	a.mu.RUnlock()
+	if queue == nil {
+		return 0, fmt.Errorf("다운로드 관리자가 초기화되지 않았습니다")
+	}
+	return queue.CancelAll(), nil
+}
+func (a *App) RetryDownload(id string) (downloader.Task, error) {
+	a.mu.RLock()
+	queue := a.queue
+	a.mu.RUnlock()
+	if queue == nil {
+		return downloader.Task{}, fmt.Errorf("다운로드 관리자가 초기화되지 않았습니다")
+	}
+	return queue.Retry(id)
 }
