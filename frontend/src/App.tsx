@@ -2,6 +2,7 @@ import { Alert, Button, ConfigProvider, Layout, Menu, Spin, Typography, theme } 
 import { useEffect, useState } from 'react';
 
 import SettingsPanel from './features/settings/SettingsPanel';
+import PlayerPanel from './features/player/PlayerPanel';
 import { getBootstrap } from './lib/backend';
 import type { Bootstrap } from './types/app';
 
@@ -18,7 +19,7 @@ const sections: {key:Section,label:string,caption:string}[] = [
 export default function App() {
   const [bootstrap,setBootstrap] = useState<Bootstrap | null>(null);
   const [error,setError] = useState('');
-  const [section,setSection] = useState<Section>('settings');
+  const [section,setSection] = useState<Section>('player');
 
   useEffect(() => {
     let disposed = false;
@@ -52,7 +53,8 @@ export default function App() {
             {bootstrap && section === 'settings' ? (
               <SettingsPanel bootstrap={bootstrap} onSaved={settings => setBootstrap(current => current ? {...current,settings}:current)} />
             ) : null}
-            {bootstrap && section !== 'settings' ? (
+            {bootstrap && section === 'player' ? <PlayerPanel /> : null}
+            {bootstrap && section !== 'settings' && section !== 'player' ? (
               <div className="placeholder-card">
                 <Title level={3}>{selection.label}</Title>
                 <Text type="secondary">이 영역은 Phase {section==='player'?'2':section==='playlists'?'3':'4'}에서 구현합니다.</Text>
