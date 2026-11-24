@@ -115,3 +115,43 @@ func TestPlaylistReorderValidationDoesNotChangeItems(t *testing.T) {
 		t.Fatal("invalid move changed persisted order")
 	}
 }
+
+func TestCreatePlaylistFromQueue(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "queue.sqlite")
+	db, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if db != nil {
+			_ = db.Close()
+		}
+	}()
+	videos := []playlist.Video{
+		{ID: "M7lc1UVf-VE", Title: "First"},
+		{ID: "dQw4w9WgXcQ", Title: "Second"},
+		{ID: "M7lc1UVf-VE", Title: "Duplicate"},
+	}
+	saved, err := db.CreatePlaylistFromQueue(" Queue ", videos)
+	if err != nil || saved.Name != "Queue" || saved.SourceID != "" || len(saved.Items) != 2 ||
+		saved.Items[0].VideoID != videos[0].ID || saved.Items[0].Title != "First" || saved.Items[1].VideoID != videos[1].ID {
+		t.Fatalf("save queue: %+v %v", saved, err)
+	}
+	if _, err = db.CreatePlaylistFromQueue("Invalid", []playlist.Video{videos[0], {ID: "bad"}}); err == nil {
+		t.Fatal("invalid video accepted")
+	}
+	if _, err = db.CreatePlaylistFromQueue("Empty", nil); err == nil {
+		t.Fatal("empty queue accepted")
+	}
+	if err = db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	db, err = Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lists, err := db.ListPlaylists()
+	if err != nil || len(lists) != 1 || len(lists[0].Items) != 2 || lists[0].Items[0].VideoID != videos[0].ID {
+		t.Fatalf("restore queue: %+v %v", lists, err)
+	}
+}

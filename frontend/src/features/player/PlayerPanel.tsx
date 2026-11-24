@@ -1,7 +1,8 @@
-import { Alert, Button, Card, Empty, Input, List, Select, Slider, Space, Switch, Tag, Typography, message } from 'antd';
+import { Alert, Button, Card, Empty, Input, List, Modal, Select, Slider, Space, Switch, Tag, Typography, message } from 'antd';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
-import { getPlaybackState, savePlaybackState } from '../../lib/backend';
+import { createPlaylistFromQueue, getPlaybackState, savePlaybackState } from '../../lib/backend';
 import { appendToQueue, canonicalVideoUrl, defaultPlaybackState, formatSeconds, makeShufflePool,
   nextQueueIndex, parseYouTubeVideoUrl, removeFromQueue } from './playerModel';
 import type { PlaybackState, QueueVideo, RepeatMode } from './playerModel';
@@ -9,18 +10,23 @@ import YouTubeFrame from './YouTubeFrame';
 import type { FrameHandle } from './YouTubeFrame';
 import type { PlaylistPlayRequest } from '../playlists/playlistModel';
 
-const { Text, Title } = Typography;
+const { Text } = Typography;
 const REPEAT_OPTIONS: { label: string; value: RepeatMode }[] = [
   { label: '반복 없음', value: 'off' },
   { label: '한 곡 반복', value: 'one' },
   { label: '전체 반복', value: 'all' },
 ];
 
-export default function PlayerPanel({ playRequest, onDownload }: { playRequest?: PlaylistPlayRequest | null; onDownload?: (videos: QueueVideo[]) => void }) {
+export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlaylistSaved }: { playRequest?: PlaylistPlayRequest | null; onDownload?: (videos: QueueVideo[]) => void; urlTarget: HTMLDivElement | null; onPlaylistSaved: () => void }) {
   const [state, setState] = useState<PlaybackState>(defaultPlaybackState);
   const [hydrated, setHydrated] = useState(false);
   const [url, setUrl] = useState('');
   const [inputError, setInputError] = useState('');
+  const [saveVideos, setSaveVideos] = useState<QueueVideo[] | null>(null);
+  const [saveName, setSaveName] = useState('');
+  const [saveError, setSaveError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const [playerError, setPlayerError] = useState('');
   const [storageError, setStorageError] = useState('');
   const [status, setStatus] = useState(-1);
@@ -92,7 +98,7 @@ export default function PlayerPanel({ playRequest, onDownload }: { playRequest?:
     return () => window.clearTimeout(timer);
   }, [state, hydrated, queueSave]);
 
-  // Preserve the current timestamp when navigating to a different app section.
+  // Preserve the timestamp if the persistent player is unmounted.
   useEffect(() => () => {
     if (!hydratedRef.current) return;
     const position = playerRef.current?.currentTime() ?? stateRef.current.positionSeconds;
@@ -223,16 +229,36 @@ export default function PlayerPanel({ playRequest, onDownload }: { playRequest?:
     playerRef.current?.setVolume(volume);
   };
 
+  const saveQueue = async () => {
+    if (!saveVideos?.length || !saveName.trim() || savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    setSaveError('');
+    try {
+      const saved = await createPlaylistFromQueue(saveName.trim(), saveVideos);
+      setSaveVideos(null);
+      onPlaylistSaved();
+      message.success(`재생목록 '${saved.name}'에 영상 ${saved.items.length}개를 저장했습니다.`);
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : String(error));
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  };
+
   const current = state.queue[state.currentIndex];
   return (
     <div className="player-layout">
-      <Card className="content-card player-card" title="YouTube 영상 플레이어">
+      {urlTarget ? createPortal(<>
         <Space.Compact className="player-url-control" block>
-          <Input value={url} onChange={event => setUrl(event.target.value)} onPressEnter={handleURL}
-            aria-label="YouTube 영상 URL" placeholder="https://www.youtube.com/watch?v=..." />
-          <Button type="primary" onClick={handleURL} disabled={!url.trim()}>영상 추가·재생</Button>
+          <Input value={url} onChange={event => setUrl(event.target.value)} onPressEnter={() => { if (hydrated) handleURL(); }}
+            disabled={!hydrated} aria-label="YouTube 영상 URL" placeholder="https://www.youtube.com/watch?v=..." />
+          <Button type="primary" onClick={handleURL} disabled={!hydrated || !url.trim()}>영상 추가·재생</Button>
         </Space.Compact>
         {inputError ? <Alert className="player-alert" showIcon type="warning" message={inputError} /> : null}
+      </>, urlTarget) : null}
+      <Card className="content-card player-card" title="현재 재생 중">
         {storageError ? <Alert className="player-alert" showIcon type="error" message="재생 상태 저장소 오류" description={storageError} /> : null}
         {playerError ? <Alert className="player-alert" showIcon type="error" message="영상 재생에 실패했습니다" description={playerError} /> : null}
         {!hydrated ? <div className="player-empty"><Text type="secondary">마지막 재생 상태를 불러오는 중입니다.</Text></div> : null}
@@ -282,14 +308,18 @@ export default function PlayerPanel({ playRequest, onDownload }: { playRequest?:
           </Space>
         </div>
       </Card>
-      <Card title={`재생 큐 (${state.queue.length})`} className="content-card player-queue-card"
-        extra={<Button size="small" disabled={!state.queue.length} onClick={() => {
+      <Card title={`재생목록 (${state.queue.length})`} className="content-card player-queue-card"
+        extra={<Space size={6} wrap>
+          <Button size="small" type="primary" disabled={!hydrated || !state.queue.length} onClick={() => {
+            setSaveName(''); setSaveError(''); setSaveVideos(stateRef.current.queue.map(video => ({...video})));
+          }}>목록 저장</Button>
+          <Button size="small" disabled={!state.queue.length} onClick={() => {
           update({ ...stateRef.current, queue: [], currentIndex: -1, positionSeconds: 0 });
           historyRef.current = []; shufflePoolRef.current = [];
           setReady(false); setPlayerError(''); setStatus(-1);
-        }}>전체 비우기</Button>}>
-        <Text type="secondary" className="player-queue-note">이 목록은 임시 재생 큐입니다. 로컬 플레이리스트는 왼쪽 ‘플레이리스트’ 메뉴에서 관리할 수 있습니다.</Text>
-        <List dataSource={state.queue} locale={{ emptyText: '재생 대기 중인 영상이 없습니다.' }}
+        }}>전체 비우기</Button></Space>}>
+        <Text type="secondary" className="player-queue-note">현재 목록을 저장하면 내 플레이리스트에서 다시 재생할 수 있습니다.</Text>
+        <List className="player-queue-list" dataSource={state.queue} locale={{ emptyText: '재생 대기 중인 영상이 없습니다.' }}
           renderItem={(video, index) => (
             <List.Item className={`player-queue-item ${state.currentIndex === index ? 'is-current' : ''}`}
               actions={[
@@ -297,11 +327,21 @@ export default function PlayerPanel({ playRequest, onDownload }: { playRequest?:
                 <Button key="download" type="text" size="small" onClick={() => onDownload?.([video])}>다운로드</Button>,
                 <Button key="remove" type="text" size="small" danger onClick={() => remove(index)}>제거</Button>,
               ]}>
-              <List.Item.Meta title={<Space size={6}><Text ellipsis className="player-queue-title">{video.title === video.id ? `영상 ${video.id}` : video.title}</Text>{state.currentIndex === index ? <Tag color="processing">재생 중</Tag> : null}</Space>}
+              <List.Item.Meta title={<Space size={6}><Text ellipsis className="player-queue-title">{video.title === video.id ? `영상 ${video.id}` : video.title}</Text>{state.currentIndex === index ? <Tag color="processing">{status === 1 ? '재생 중' : '선택됨'}</Tag> : null}</Space>}
                 description={<Text type="secondary" className="player-id">{video.id}</Text>} />
             </List.Item>
           )} />
       </Card>
+      <Modal title="현재 재생목록 저장" open={saveVideos !== null} okText="새 목록 저장" cancelText="취소"
+        onCancel={() => { if (!savingRef.current) setSaveVideos(null); }}
+        onOk={() => void saveQueue()} confirmLoading={saving} closable={!saving} maskClosable={!saving}
+        cancelButtonProps={{disabled:saving}} okButtonProps={{disabled:!saveName.trim() || saving}}>
+        <Text type="secondary">현재 순서대로 영상 {new Set(saveVideos?.map(video => video.id) ?? []).size}개를 새 로컬 플레이리스트에 저장합니다. 중복 영상은 제외됩니다.</Text>
+        <Input className="player-save-name" autoFocus value={saveName} maxLength={100} disabled={saving}
+          aria-label="저장할 재생목록 이름" placeholder="재생목록 이름"
+          onChange={event => setSaveName(event.target.value)} onPressEnter={() => void saveQueue()} />
+        {saveError ? <Alert type="error" showIcon message={saveError} /> : null}
+      </Modal>
     </div>
   );
 }

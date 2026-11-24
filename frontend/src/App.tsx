@@ -1,4 +1,4 @@
-import { Alert, ConfigProvider, Layout, Menu, Spin, Typography, theme } from 'antd';
+import { Alert, Button, Card, ConfigProvider, Layout, Menu, Spin, Typography, theme } from 'antd';
 import { useEffect, useState } from 'react';
 
 import SettingsPanel from './features/settings/SettingsPanel';
@@ -28,6 +28,8 @@ export default function App() {
   const [section,setSection] = useState<Section>('player');
   const [playlistRequest, setPlaylistRequest] = useState<PlaylistPlayRequest | null>(null);
   const [downloadSelection, setDownloadSelection] = useState<DownloadSelection | null>(null);
+  const [urlTarget, setUrlTarget] = useState<HTMLDivElement | null>(null);
+  const [playlistRevision, setPlaylistRevision] = useState(0);
 
   useEffect(() => {
     let disposed = false;
@@ -43,7 +45,6 @@ export default function App() {
 
   const playPlaylist = (playlist: LocalPlaylist, startIndex: number) => {
     setPlaylistRequest(prev => ({ token: (prev?.token ?? 0) + 1, videos: toQueueVideos(playlist), startIndex }));
-    setSection('player');
   };
 
   const prepareDownload = (videos: QueueVideo[]) => {
@@ -71,14 +72,24 @@ export default function App() {
             {bootstrap && section === 'settings' ? (
               <SettingsPanel bootstrap={bootstrap} onSaved={settings => setBootstrap(current => current ? {...current,settings}:current)} />
             ) : null}
-            {bootstrap && section === 'player' ? <PlayerPanel playRequest={playlistRequest} onDownload={prepareDownload} /> : null}
-            {bootstrap && section === 'playlists' ? <PlaylistPanel onPlay={playPlaylist} onDownload={prepareDownload} /> : null}
+            {bootstrap && section === 'player' ? (
+              <Card className="content-card" title="YouTube 영상 추가">
+                <div ref={setUrlTarget} />
+                <Text type="secondary">추가한 영상은 오른쪽 재생목록에 쌓이며, 다른 메뉴에서도 재생이 유지됩니다.</Text>
+                <div className="player-page-links"><Button onClick={() => setSection('playlists')}>플레이리스트 관리 및 YouTube 목록 가져오기</Button></div>
+              </Card>
+            ) : null}
+            {bootstrap && section === 'playlists' ? <PlaylistPanel onPlay={playPlaylist} onDownload={prepareDownload} revision={playlistRevision} /> : null}
             {bootstrap && section === 'downloads' ? (
               <DownloadPanel selection={downloadSelection} defaultFolder={bootstrap.settings.downloadDir}
                 concurrentDownloads={bootstrap.settings.concurrentDownloads} />
             ) : null}
           </Content>
         </Layout>
+        <aside className="app-player-sidebar" aria-label="현재 재생 및 재생목록">
+          {bootstrap ? <PlayerPanel playRequest={playlistRequest} onDownload={prepareDownload}
+            urlTarget={urlTarget} onPlaylistSaved={() => setPlaylistRevision(value => value + 1)} /> : null}
+        </aside>
       </Layout>
     </ConfigProvider>
   );

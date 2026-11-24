@@ -13,12 +13,12 @@ import { comparePlaylistSource, reorderItemIds } from './playlistModel';
 
 const { Text, Title } = Typography;
 
-type Props = { onPlay: (playlist: LocalPlaylist, index: number) => void; onDownload?: (videos: QueueVideo[]) => void };
+type Props = { revision?: number; onPlay: (playlist: LocalPlaylist, index: number) => void; onDownload?: (videos: QueueVideo[]) => void };
 type EditorMode = 'create' | 'rename' | null;
 
 function errorText(error: unknown) { return error instanceof Error ? error.message : String(error); }
 
-export default function PlaylistPanel({ onPlay, onDownload }: Props) {
+export default function PlaylistPanel({ onPlay, onDownload, revision = 0 }: Props) {
   const [lists, setLists] = useState<LocalPlaylist[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
@@ -40,15 +40,16 @@ export default function PlaylistPanel({ onPlay, onDownload }: Props) {
 
   useEffect(() => {
     let disposed = false;
+    setLoading(true);
     Promise.all([listPlaylists(), loadSelectedPlaylistId()]).then(([saved, preferred]) => {
       if (disposed) return;
       const id = saved.some(item => item.id === preferred) ? preferred : (saved[0]?.id ?? null);
       setLists(saved);
-      setSelectedId(id);
+      setSelectedId(current => saved.some(item => item.id === current) ? current : id);
     }).catch(reason => { if (!disposed) setError(errorText(reason)); })
       .finally(() => { if (!disposed) setLoading(false); });
     return () => { disposed = true; };
-  }, []);
+  }, [revision]);
 
   const select = (id: number) => {
     setSelectedId(id);
@@ -142,7 +143,7 @@ export default function PlaylistPanel({ onPlay, onDownload }: Props) {
     setReviewOpen(false); setPreview(null); setSourceURL('');
   }, '새 영상만 추가했습니다. 기존 순서와 로컬 변경사항은 유지됩니다.');
 
-  const actionsDisabled = busy || analyzing;
+  const actionsDisabled = busy || analyzing || loading;
 
   return (
     <div className="playlist-layout">
