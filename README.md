@@ -22,6 +22,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1
 
 최초 개발 실행 시 Yarn 패키지 설치, Windows 도구 다운로드 및 검증, 프론트엔드 빌드를 수행합니다. Wails CLI가 없다면 Go를 통해 설치합니다. `winget`이나 WebView2 Runtime 자체의 자동 설치는 현재 포함되지 않습니다.
 
+`frontend/yarn.lock`은 Yarn 4가 `frontend`를 독립 프로젝트로 인식하도록 Git에 포함한 빈 초기 파일입니다. 첫 `corepack yarn install` 시 실제 의존성 잠금 정보가 기록되므로, 생성된 `frontend/yarn.lock`을 이후 버전 관리에 반영해야 합니다. 루트 디렉터리에 별도의 Yarn 프로젝트가 있어도 개발 스크립트는 `frontend` 내에서 설치를 진행합니다.
+
 ### 다운로드 실행 도구 준비
 
 ```powershell
@@ -42,7 +44,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build-windows.ps1
 
 ## 남은 검증
 
-현재 작성 환경은 Linux/Go 1.23/Node 22이며 네트워크에서 의존성을 내려받을 수 없어 전체 Wails/TypeScript 빌드를 검증하지 못했습니다. 최초 Windows 개발 환경에서 `go mod tidy`(go.sum 생성)와 Yarn 설치(yarn.lock 생성)를 완료하고 잠금 파일을 버전 관리해야 합니다. Phase 1 체크리스트는 실제 Windows 검증 후 완료 처리합니다.
+현재 작성 환경은 Linux/Go 1.23/Node 22이며 네트워크에서 의존성을 내려받을 수 없어 전체 Wails/TypeScript 빌드를 검증하지 못했습니다. 최초 Windows 개발 환경에서 `go mod tidy`(go.sum 생성)와 Yarn 설치(`frontend/yarn.lock`에 실제 잠금 정보 기록)를 완료하고 갱신된 잠금 파일을 버전 관리해야 합니다. Phase 1 체크리스트는 실제 Windows 검증 후 완료 처리합니다.
 
 ## 로컬 검증
 
