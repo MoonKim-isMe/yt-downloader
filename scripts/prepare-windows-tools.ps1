@@ -10,12 +10,42 @@ $manifestPath = Join-Path $bundle 'bundle-manifest.generated.json'
 $names = @('yt-dlp.exe','deno.exe','ffmpeg.exe','ffprobe.exe')
 
 function Get-ExpectedHash([string]$ChecksumFile, [string]$FileName) {
+    $lines = @(Get-Content -LiteralPath $ChecksumFile)
     $escaped = [regex]::Escape($FileName)
-    foreach ($line in Get-Content -LiteralPath $ChecksumFile) {
-        if ($line -match "^([0-9a-fA-F]{64})\s+\*?$escaped`$") { return $matches[1].ToLowerInvariant() }
-        # A few providers publish only the hash in a separate *.sha256sum file.
-        if ($line -match '^\s*([0-9a-fA-F]{64})\s*$') { return $matches[1].ToLowerInvariant() }
+
+    # GNU sha256sum format: "<hash>  filename" or "<hash> *filename".
+    foreach ($line in $lines) {
+        if ($line -match "^\s*([0-9a-fA-F]{64})\s+\*?$escaped\s*`$") {
+            return $matches[1].ToLowerInvariant()
+        }
     }
+
+    # Some releases publish exactly one hash without the filename.
+    if ($lines.Count -eq 1 -and $lines[0] -match '^\s*([0-9a-fA-F]{64})\s*$') {
+        return $matches[1].ToLowerInvariant()
+    }
+
+    # Deno Windows releases use Get-FileHash | Format-List:
+    # Algorithm : SHA256
+    # Hash      : <64 hexadecimal characters>
+    # Path      : C:\...\deno-x86_64-pc-windows-msvc.zip
+    $algorithm = ''
+    $hash = ''
+    $assetPath = ''
+    foreach ($line in $lines) {
+        if ($line -match '^\s*Algorithm\s*:\s*(\S+)\s*$') {
+            $algorithm = $matches[1]
+        } elseif ($line -match '^\s*Hash\s*:\s*([0-9a-fA-F]{64})\s*$') {
+            $hash = $matches[1]
+        } elseif ($line -match '^\s*Path\s*:\s*(.+?)\s*$') {
+            $assetPath = $matches[1]
+        }
+    }
+    if ($algorithm -eq 'SHA256' -and $hash -and $assetPath -and
+        [IO.Path]::GetFileName($assetPath) -eq $FileName) {
+        return $hash.ToLowerInvariant()
+    }
+
     throw "Checksum not found: $FileName"
 }
 function Assert-Hash([string]$Path, [string]$Expected) {
