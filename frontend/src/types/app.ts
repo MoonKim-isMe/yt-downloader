@@ -1,5 +1,14 @@
 export type ThemeMode = 'system' | 'light' | 'dark';
 
+export interface AuthProfile {
+  id: string;
+  name: string;
+  kind: 'cookies' | 'browser';
+  cookiesFile?: string;
+  browser?: 'chrome' | 'edge' | 'firefox' | 'brave';
+  createdAt: string;
+}
+
 export interface AppSettings {
   theme: ThemeMode;
   downloadDir: string;

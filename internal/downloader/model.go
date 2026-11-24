@@ -27,6 +27,7 @@ type Segment struct {
 
 type Request struct {
 	VideoID      string   `json:"videoId"`
+	ProfileID    string   `json:"profileId,omitempty"`
 	Title        string   `json:"title,omitempty"`
 	PublishDate  string   `json:"publishDate,omitempty"`
 	Mode         string   `json:"mode"`             // video | mp3
@@ -44,6 +45,15 @@ func Validate(req Request) (Request, error) {
 	if !videoIDPattern.MatchString(req.VideoID) {
 		return Request{}, errors.New("YouTube 영상 ID가 올바르지 않습니다")
 	}
+	req.ProfileID = strings.TrimSpace(req.ProfileID)
+    if req.ProfileID != "" {
+        if len(req.ProfileID) != 32 {
+            return Request{}, errors.New("인증 프로필 ID가 올바르지 않습니다")
+        }
+        if _, err := hex.DecodeString(req.ProfileID); err != nil {
+            return Request{}, errors.New("인증 프로필 ID가 올바르지 않습니다")
+        }
+    }
 	req.Title = strings.TrimSpace(req.Title)
 	if utf8.RuneCountInString(req.Title) > 200 {
 		return Request{}, errors.New("영상 제목이 너무 깁니다")
@@ -108,6 +118,7 @@ type Task struct {
 	Progress  Progress `json:"progress"`
 	FinalPath string   `json:"finalPath,omitempty"`
 	Error     string   `json:"error,omitempty"`
+	ErrorCode string   `json:"errorCode,omitempty"`
 	CreatedAt string   `json:"createdAt"`
 	UpdatedAt string   `json:"updatedAt"`
 	Revision  int64    `json:"revision"`

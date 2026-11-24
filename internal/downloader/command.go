@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/MoonKim-isMe/yt-downloader/internal/auth"
 )
 
 const progressPrefix = "__YT_PROGRESS__"
@@ -13,7 +15,11 @@ const finalPathPrefix = "__YT_FILE__"
 const titlePrefix = "__YT_TITLE__"
 const datePrefix = "__YT_UPLOAD_DATE__"
 
-type Tools struct{ YTDLP, Deno, FFmpeg, FFprobe string }
+type Tools struct {
+    YTDLP, Deno, FFmpeg, FFprobe string
+    AuthProfile *auth.Profile
+    ForceFFmpegHLS bool
+}
 
 type Command struct {
 	Path string
@@ -33,7 +39,9 @@ func BuildCommand(tools Tools, req Request) (Command, error) {
 		"--ignore-config", "--encoding", "utf-8", "--no-simulate", "--no-playlist",
 		"--progress", "--newline", "--color", "never", "--progress-delta", "0.5",
 		"--no-overwrites", "--continue", "--no-keep-fragments", "--windows-filenames",
-		"--retries", "3", "--fragment-retries", "3", "--socket-timeout", "30",
+		"--retries", "3", "--fragment-retries", "5", "--extractor-retries", "3", "--socket-timeout", "30",
+        "--retry-sleep", "http:exp=1:10", "--retry-sleep", "fragment:exp=1:10",
+        "--abort-on-unavailable-fragments",
 		"--concurrent-fragments", strconv.Itoa(r.Fragments),
 		"--progress-template", "download:" + progressPrefix + "%(progress.status)s\t%(progress.downloaded_bytes)s\t%(progress.total_bytes)s\t%(progress.total_bytes_estimate)s\t%(progress.speed)s\t%(progress.eta)s\t%(progress._percent_str)s",
 		"--print", "after_move:" + finalPathPrefix + "%(filepath)s",
@@ -48,6 +56,14 @@ func BuildCommand(tools Tools, req Request) (Command, error) {
 		template = fmt.Sprintf("%%(title).160B [%%(id)s] [clip-%d-%d].%%(ext)s", r.Segment.StartSeconds, r.Segment.EndSeconds)
 	}
 	args[len(args)-1] = template
+    if tools.AuthProfile != nil {
+        authArgs, err := tools.AuthProfile.Args()
+        if err != nil { return Command{}, err }
+        args = append(args, authArgs...)
+    }
+    if tools.ForceFFmpegHLS {
+        args = append(args, "--downloader", "m3u8:ffmpeg")
+    }
 	if r.RateLimitKiB > 0 {
 		args = append(args, "--limit-rate", strconv.FormatInt(r.RateLimitKiB*1024, 10))
 	}

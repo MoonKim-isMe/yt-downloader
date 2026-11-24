@@ -2,11 +2,12 @@ import { Alert, Button, Card, Checkbox, Empty, Input, InputNumber, List, Progres
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import {
-  cancelAllDownloads, cancelDownload, enqueueDownloads, listDownloads, listPlaylists, retryDownload,
+  cancelAllDownloads, cancelDownload, enqueueDownloads, listAuthProfiles, listDownloads, listPlaylists, retryDownload,
 } from '../../lib/backend';
 import { parseYouTubeVideoUrl } from '../player/playerModel';
 import type { QueueVideo } from '../player/playerModel';
 import type { LocalPlaylist } from '../playlists/playlistModel';
+import type { AuthProfile } from '../../types/app';
 import { appendUnique, buildRequests, formatBytes, parseSegment } from './downloadModel';
 import type { DownloadMode, DownloadSelection, DownloadTask, VideoFormat } from './downloadModel';
 
@@ -27,6 +28,8 @@ export default function DownloadPanel({ selection, defaultFolder, concurrentDown
   const [selectedPlaylistID, setSelectedPlaylistID] = useState<number | undefined>();
   const [selectedVideoIds, setSelectedVideoIds] = useState<string[]>([]);
   const [mode, setMode] = useState<DownloadMode>('video');
+  const [profiles, setProfiles] = useState<AuthProfile[]>([]);
+  const [profileId, setProfileId] = useState('');
   const [format, setFormat] = useState<VideoFormat>('mp4');
   const [fragments, setFragments] = useState<1|2|4|8>(2);
   const [rateLimitKiB, setRateLimitKiB] = useState(0);
@@ -53,9 +56,9 @@ export default function DownloadPanel({ selection, defaultFolder, concurrentDown
   useEffect(() => {
     let alive = true;
     setLoading(true);
-    Promise.all([listDownloads(), listPlaylists()]).then(([jobs, lists]) => {
+    Promise.all([listDownloads(), listPlaylists(), listAuthProfiles()]).then(([jobs, lists, authProfiles]) => {
       if (!alive) return;
-      setTasks(jobs);setPlaylists(lists);
+      setTasks(jobs);setPlaylists(lists);setProfiles(authProfiles);
       if (lists.length) setSelectedPlaylistID(lists[0].id);
     }).catch(reason => { if (alive) setError(errorText(reason)); })
       .finally(() => {if (alive) setLoading(false);});
@@ -100,7 +103,7 @@ export default function DownloadPanel({ selection, defaultFolder, concurrentDown
   };
   const submit = () => void execute(async () => {
     const segment = useSegment ? parseSegment(start,end) : undefined;
-    const reqs = buildRequests(items,{mode,format,fragments,rateLimitKiB,segment});
+    const reqs = buildRequests(items,{mode,format,fragments,rateLimitKiB,segment,profileId});
     await enqueueDownloads(reqs);
     await refresh();
     setItems([]);
@@ -145,6 +148,14 @@ export default function DownloadPanel({ selection, defaultFolder, concurrentDown
       </Card>
       <Card className="content-card" title="다운로드 옵션">
         <Space direction="vertical" size={16} className="full-width">
+          <div><Text className="download-option-label">인증 프로필</Text>
+            <Select aria-label="인증 프로필" className="full-width" value={profileId}
+              onChange={setProfileId} options={[
+                {value:'',label:'인증 없이 다운로드'},
+                ...profiles.map(p=>({value:p.id,label:`${p.name} (${p.kind==='browser'?p.browser:'cookies.txt'})`}))
+              ]} />
+            <Text type="secondary">권한이 있는 영상에만 사용해 주세요. 프로필은 설정에서 관리합니다.</Text>
+          </div>
           <div><Text className="download-option-label">다운로드 종류</Text>
             <Select className="full-width" value={mode} onChange={setMode} options={[{value:'video',label:'영상 (VOD)'},{value:'mp3',label:'MP3 오디오'}]} /></div>
           {mode==='video' ? <div><Text className="download-option-label">출력 포맷</Text>
@@ -177,6 +188,7 @@ export default function DownloadPanel({ selection, defaultFolder, concurrentDown
             <Tag color={STATUS[task.status]?.color}>{STATUS[task.status]?.text ?? task.status}</Tag>
             <Text strong ellipsis title={task.request.title}>{task.request.title||task.request.videoId}</Text>
             <Text type="secondary">{task.request.mode==='mp3'?'MP3':task.request.format?.toUpperCase()}</Text>
+            {task.request.profileId ? <Tag>인증 프로필 사용</Tag> : null}
           </Space>
           {task.status==='running'?<div className="download-task-progress">
             <Progress percent={Math.round(task.progress.percent*10)/10} size="small" />
@@ -187,7 +199,7 @@ export default function DownloadPanel({ selection, defaultFolder, concurrentDown
         </div>
       </List.Item>}/>
       <Alert type="info" showIcon className="download-notice" message="다운로드 권한을 보유한 영상만 이용해 주세요."
-        description="다운로드 실패 및 인증 제한은 도구 상태나 YouTube 정책에 따라 발생할 수 있습니다. 로그인·인증과 스트림별 대체 다운로드는 Phase 5 범위입니다." />
+        description="로그인 필요·접근 거부·요청 제한은 별도로 표시하며, HLS 조각 전송 오류에만 제한적으로 다른 전송 방식을 시도합니다. 일부 콘텐츠는 다운로드할 수 없습니다." />
     </Card>
   </div>;
 }

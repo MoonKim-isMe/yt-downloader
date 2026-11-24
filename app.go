@@ -5,7 +5,8 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/MoonKim-isMe/yt-downloader/internal/downloader"
+	"github.com/MoonKim-isMe/yt-downloader/internal/auth"
+    "github.com/MoonKim-isMe/yt-downloader/internal/downloader"
 	"github.com/MoonKim-isMe/yt-downloader/internal/persistence"
 	"github.com/MoonKim-isMe/yt-downloader/internal/playback"
 	"github.com/MoonKim-isMe/yt-downloader/internal/playlist"
@@ -64,8 +65,18 @@ func (a *App) startup(ctx context.Context) {
 			if !tools.YTDLP.Available || !tools.FFmpeg.Available || !tools.FFprobe.Available || !tools.Deno.Available {
 				return downloader.Result{}, fmt.Errorf("다운로드 도구가 준비되지 않았습니다. 설정에서 도구 상태를 확인해 주세요")
 			}
-			return downloader.Execute(downloader.Tools{YTDLP: tools.YTDLP.Path, Deno: tools.Deno.Path,
-				FFmpeg: tools.FFmpeg.Path, FFprobe: tools.FFprobe.Path})(jobCtx, request, report)
+			var profile *auth.Profile
+            if request.ProfileID != "" {
+                a.mu.RLock()
+                db := a.db
+                a.mu.RUnlock()
+                if db == nil { return downloader.Result{}, &downloader.Failure{Code:"auth",Message:"인증 프로필 데이터베이스가 준비되지 않았습니다"} }
+                item, err := db.GetAuthProfile(request.ProfileID)
+                if err != nil { return downloader.Result{}, &downloader.Failure{Code:"auth",Message:"선택한 인증 프로필이 삭제되었거나 존재하지 않습니다"} }
+                profile = &item
+            }
+            return downloader.Execute(downloader.Tools{YTDLP: tools.YTDLP.Path, Deno: tools.Deno.Path,
+                FFmpeg: tools.FFmpeg.Path, FFprobe: tools.FFprobe.Path, AuthProfile: profile})(jobCtx, request, report)
 		},
 		func(task downloader.Task) {
 			// The SQLite revision guard protects against out-of-order updates.
@@ -129,6 +140,40 @@ func (a *App) SaveSettings(value settings.AppSettings) (settings.AppSettings, er
 		_ = a.queue.SetConcurrency(validated.ConcurrentDownloads)
 	}
 	return a.settings, nil
+}
+
+// Authentication profiles store source references, never cookie contents.
+func (a *App) ListAuthProfiles() ([]auth.Profile, error) {
+    a.mu.RLock()
+    defer a.mu.RUnlock()
+    if a.db == nil { return nil, fmt.Errorf("로컬 데이터베이스에 연결되지 않았습니다") }
+    return a.db.ListAuthProfiles()
+}
+func (a *App) CreateAuthProfile(name, kind, cookiesFile, browser string) (auth.Profile, error) {
+    p, err := auth.NewProfile(name, kind, cookiesFile, browser)
+    if err != nil { return auth.Profile{}, err }
+    if _, err := p.Args(); err != nil { return auth.Profile{}, err }
+    a.mu.RLock()
+    defer a.mu.RUnlock()
+    if a.db == nil { return auth.Profile{}, fmt.Errorf("로컬 데이터베이스에 연결되지 않았습니다") }
+    if err := a.db.CreateAuthProfile(p); err != nil { return auth.Profile{}, err }
+    return p, nil
+}
+func (a *App) DeleteAuthProfile(id string) error {
+    a.mu.RLock()
+    defer a.mu.RUnlock()
+    if a.db == nil { return fmt.Errorf("로컬 데이터베이스에 연결되지 않았습니다") }
+    return a.db.DeleteAuthProfile(id)
+}
+func (a *App) SelectCookiesFile() (string, error) {
+    a.mu.RLock()
+    ctx := a.ctx
+    a.mu.RUnlock()
+    if ctx == nil { return "", fmt.Errorf("애플리케이션이 초기화되지 않았습니다") }
+    return runtime.OpenFileDialog(ctx, runtime.OpenDialogOptions{
+        Title: "Netscape 형식 cookies.txt 파일 선택",
+        Filters: []runtime.FileFilter{{DisplayName: "Cookie 텍스트 파일 (*.txt)", Pattern: "*.txt"}},
+    })
 }
 
 func (a *App) SelectDownloadDirectory() (string, error) {
@@ -281,6 +326,15 @@ func (a *App) EnqueueDownloads(items []downloader.Request) ([]downloader.Task, e
 		return nil, fmt.Errorf("다운로드 관리자가 초기화되지 않았습니다")
 	}
 	for i := range items {
+        if items[i].ProfileID != "" {
+            a.mu.RLock()
+            db := a.db
+            a.mu.RUnlock()
+            if db == nil { return nil, fmt.Errorf("로컬 데이터베이스에 연결되지 않았습니다") }
+            if _, err := db.GetAuthProfile(items[i].ProfileID); err != nil {
+                return nil, fmt.Errorf("%d번째 영상의 인증 프로필이 없습니다", i+1)
+            }
+        }
 		items[i].OutputDir = dir
 	}
 	return queue.Enqueue(items)

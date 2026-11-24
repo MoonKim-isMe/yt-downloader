@@ -1,10 +1,14 @@
 import type { DownloadRequest, DownloadTask } from '../features/downloads/downloadModel';
 import type { PlaybackState, QueueVideo } from '../features/player/playerModel';
 import type { LocalPlaylist, YouTubePlaylistPreview } from '../features/playlists/playlistModel';
-import type { AppSettings, Bootstrap, ToolchainStatus } from '../types/app';
+import type { AppSettings, AuthProfile, Bootstrap, ToolchainStatus } from '../types/app';
 
 type AppBindings = {
   GetBootstrap(): Promise<Bootstrap>;
+  ListAuthProfiles(): Promise<AuthProfile[]>;
+  CreateAuthProfile(name: string, kind: string, cookiesFile: string, browser: string): Promise<AuthProfile>;
+  DeleteAuthProfile(id: string): Promise<void>;
+  SelectCookiesFile(): Promise<string>;
   EnqueueDownloads(items: DownloadRequest[]): Promise<DownloadTask[]>;
   ListDownloads(): Promise<DownloadTask[]>;
   CancelDownload(id: string): Promise<void>;
@@ -43,6 +47,11 @@ function bindings(): AppBindings {
 }
 
 export const getBootstrap = () => bindings().GetBootstrap();
+export const listAuthProfiles = () => bindings().ListAuthProfiles();
+export const createAuthProfile = (name: string, kind: string, cookiesFile = '', browser = '') =>
+  bindings().CreateAuthProfile(name, kind, cookiesFile, browser);
+export const deleteAuthProfile = (id: string) => bindings().DeleteAuthProfile(id);
+export const selectCookiesFile = () => bindings().SelectCookiesFile();
 export const getToolchainStatus = () => bindings().GetToolchainStatus();
 export const saveSettings = (settings: AppSettings) => bindings().SaveSettings(settings);
 export const selectDownloadDirectory = () => bindings().SelectDownloadDirectory();

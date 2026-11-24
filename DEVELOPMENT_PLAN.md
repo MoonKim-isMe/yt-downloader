@@ -124,14 +124,34 @@
 
 > CHZZK 전용 `sourceURL`·서명 HLS 처리는 YouTube에 이식하지 않습니다. yt-dlp 기본 재시도와 작업 재등록은 Phase 4 범위이며, 인증 프로필 및 YouTube 스트림별 HLS/DASH 대체 처리·복구는 Phase 5에서 다룹니다. 권한이 있는 콘텐츠만 다운로드합니다.
 
-## Phase 5 — 인증 및 복구 (미착수)
+## Phase 5 — 인증 및 복구 (코드 구현 · Windows 통합 검증 대기)
 
-- [ ] **YTP-501** cookies.txt 인증
-- [ ] **YTP-502** 인증 프로필 및 브라우저 쿠키 연동 검토
-- [ ] **YTP-503** 접근 제한·인증 실패 구분
-- [ ] **YTP-504** YouTube 스트림별 다운로드 복구
-- [ ] **YTP-505** HLS/DASH 재시도 및 복구
-- [ ] **YTP-506** 인증 정보/로그 보안
+### Unit A: 인증 소스 및 프로필
+
+- [ ] **YTP-501** `cookies.txt` 인증 — Netscape 형식·파일 크기·절대 경로 확인, yt-dlp `--cookies` 연결 구현; Windows 실제 계정 인증 테스트 대기
+- [ ] **YTP-502** 인증 프로필 및 브라우저 쿠키 연동 — Chrome / Edge / Firefox / Brave 로컬 브라우저 쿠키 연결 및 다중 프로필 SQLite v5 저장·등록·삭제 UI 구현; 실기 쿠키 추출 검증 대기
+
+### Unit B: 오류 식별 및 스트림 복구
+
+- [ ] **YTP-503** 로그인 필요/비공개·멤버십/지역 제한/403/429/형식/네트워크 오류 분류 및 UI 안내 구현; 실제 YouTube 오류 메시지 회귀 확인 대기
+- [ ] **YTP-504** YouTube 스트림별 복구 — HLS 조각 전송 실패에만 FFmpeg 기반 HLS 대체 다운로드 1회 시도, 인증·권한 오류는 재시도하지 않음; Windows 스트림 검증 대기
+- [ ] **YTP-505** HLS/DASH 조각 재시도와 지수 백오프, 실패한 조각 건너뛰기 방지 구현; 여러 스트림 실기 검증 대기
+
+### Unit C: 인증 정보·로그 보안
+
+- [ ] **YTP-506** 앱 SQLite에는 쿠키 값 대신 프로필 ID·파일 경로 또는 브라우저 종류만 저장, 작업에는 프로필 ID만 보존, yt-dlp 원본 stderr/서명 URL은 사용자 오류에 노출하지 않도록 구현; Windows 사용 환경 검증 대기
+
+**Phase 5 완료 조건**
+
+1. Windows Wails에서 `cookies.txt` 등록·사용·삭제 및 브라우저 쿠키 연동 확인
+2. 서로 다른 인증 프로필로 다운로드했을 때 계정·작업 간 혼용이 없는지 검증
+3. 인증 필요/접근 거부/지역 제한/429 등 실제 오류 분류 결과 점검
+4. HLS 및 DASH 연결 중단·조각 실패 복구와 단일 FFmpeg HLS 대체 시도 확인
+5. 다운로드 이력·앱 로그에 쿠키 값, 서명 URL, 인증 헤더가 노출되지 않는지 검증
+6. Go 테스트, 프론트엔드 테스트·타입 검사·빌드, Windows Wails 패키징 확인 후 완료 처리
+7. `main` 기준 `gpt-feature/` 브랜치, 한글 커밋 및 `main` 대상 PR 작성. CI는 사전 승인 없이 실행하지 않음
+
+> 브라우저 쿠키 접근은 사용자 PC의 브라우저 저장소와 OS 권한에 종속됩니다. YouTube 인증·지역·DRM 제한을 우회하지 않습니다. 임베드 플레이어 인증과 yt-dlp 다운로드 인증은 별개입니다.
 
 ## Phase 6 — 테스트 및 배포 (미착수)
 
@@ -159,3 +179,6 @@
 - 2026-11-23 Phase 4: `node --experimental-strip-types --test frontend/tests/*.test.mjs` 15건 통과. 변경 TS/TSX TypeScript transpile 구문 진단 0건.
 - 2026-11-23 Phase 4: `GOTOOLCHAIN=local go test ./...` 실행 불가 — Go 1.25 요구 대비 현지 Go 1.23.2. React/Ant Design 의존성 미설치로 `yarn typecheck`/`yarn build`, Windows Wails 실기 및 SQLite v4 통합 테스트 미검증.
 - 2026-11-23 Phase 4: 인증·전용 서명 스트림 우회 로직을 추가하지 않고 일반 재시도만 구현. CI 실행하지 않음.
+
+- 2026-11-24 Phase 5: 다중 인증 프로필(SQLite v5, 등록·조회·삭제), `cookies.txt`/브라우저 쿠키 선택, 다운로드 요청별 프로필 ID 및 실행 시 인증 소스 재확인 코드와 회귀 테스트 작성.
+- 2026-11-24 Phase 5: 인증/접근 오류 코드 분류와 원문 stderr 비노출, 조각 재시도 지수 백오프 및 HLS 오류 발생 시 FFmpeg 대체 시도 1회 구현. 실제 Windows Wails/YouTube 및 전체 프로젝트 빌드 검증 대기. CI 실행하지 않음.
