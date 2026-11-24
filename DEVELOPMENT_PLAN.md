@@ -183,3 +183,4 @@
 - 2026-11-24 Phase 5: 다중 인증 프로필(SQLite v5, 등록·조회·삭제), `cookies.txt`/브라우저 쿠키 선택, 다운로드 요청별 프로필 ID 및 실행 시 인증 소스 재확인 코드와 회귀 테스트 작성.
 - 2026-11-24 Phase 5: 인증/접근 오류 코드 분류와 원문 stderr 비노출, 조각 재시도 지수 백오프 및 HLS 오류 발생 시 FFmpeg 대체 시도 1회 구현. 실제 Windows Wails/YouTube 및 전체 프로젝트 빌드 검증 대기. CI 실행하지 않음.
 - 2026-11-24 Phase 5 후속 수정: `internal/persistence/database.go` `Open()`의 성공 반환값에 `nil`을 추가하여 Wails 바인딩 생성 중 Go 컴파일 반환값 개수 오류를 수정. 소스 정적 확인 완료; Windows `go mod tidy`/Wails 바인딩 재실행 검증 대기. CI 실행하지 않음.
+- 2026-11-24 Phase 1 YTP-105 후속 수정: Deno Windows 배포 체크섬의 PowerShell `Get-FileHash | Format-List` 형식을 파일명 및 SHA256 알고리즘 검증과 함께 처리하도록 `prepare-windows-tools.ps1` 수정. 기존 GNU 체크섬·단일 해시 포맷과 SHA-256 비교 유지; Windows 다운로드 실기 검증 대기. CI 실행하지 않음.
