@@ -79,6 +79,30 @@ func (d *Database) CreatePlaylist(name string) (playlist.List, error) {
 	return d.createPlaylist(clean, "", "", nil)
 }
 
+// CreatePlaylistFromQueue validates the entire snapshot before inserting it atomically.
+func (d *Database) CreatePlaylistFromQueue(name string, videos []playlist.Video) (playlist.List, error) {
+	cleanName, err := playlist.NormalizeName(name)
+	if err != nil {
+		return playlist.List{}, err
+	}
+	if len(videos) == 0 || len(videos) > playlist.MaxVideos {
+		return playlist.List{}, fmt.Errorf("저장할 영상은 1~%d개여야 합니다", playlist.MaxVideos)
+	}
+	clean := make([]playlist.Video, 0, len(videos))
+	seen := make(map[string]bool, len(videos))
+	for _, video := range videos {
+		value, err := playlist.NormalizeVideo(video)
+		if err != nil {
+			return playlist.List{}, err
+		}
+		if !seen[value.ID] {
+			clean = append(clean, value)
+			seen[value.ID] = true
+		}
+	}
+	return d.createPlaylist(cleanName, "", "", clean)
+}
+
 func (d *Database) ImportPlaylist(input playlist.Preview) (playlist.List, error) {
 	safe, err := playlist.NormalizePreview(input)
 	if err != nil {

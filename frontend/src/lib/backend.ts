@@ -16,6 +16,7 @@ type AppBindings = {
   RetryDownload(id: string): Promise<DownloadTask>;
   ListPlaylists(): Promise<LocalPlaylist[]>;
   CreatePlaylist(name: string): Promise<LocalPlaylist>;
+  CreatePlaylistFromQueue(name: string, videos: QueueVideo[]): Promise<LocalPlaylist>;
   RenamePlaylist(id: number, name: string): Promise<LocalPlaylist>;
   DeletePlaylist(id: number): Promise<void>;
   AddPlaylistVideos(id: number, videos: QueueVideo[]): Promise<LocalPlaylist>;
@@ -61,6 +62,7 @@ export const savePlaybackState = (state: PlaybackState) => bindings().SavePlayba
 
 export const listPlaylists = () => bindings().ListPlaylists();
 export const createPlaylist = (name: string) => bindings().CreatePlaylist(name);
+export const createPlaylistFromQueue = (name: string, videos: QueueVideo[]) => bindings().CreatePlaylistFromQueue(name, videos);
 export const renamePlaylist = (id: number, name: string) => bindings().RenamePlaylist(id, name);
 export const deletePlaylist = (id: number) => bindings().DeletePlaylist(id);
 export const addPlaylistVideos = (id: number, videos: QueueVideo[]) => bindings().AddPlaylistVideos(id, videos);

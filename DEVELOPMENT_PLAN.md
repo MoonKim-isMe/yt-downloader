@@ -52,6 +52,10 @@
 
 - [ ] **YTP-206** 마지막 재생 상태 복원 — SQLite 스키마 v2, Go 상태 모델·Wails 바인딩 및 재생 위치 주기 저장 구현. Go 모델 테스트 통과, SQLite 통합 테스트·Windows 실행 검증 대기
 
+### Unit D: 공통 재생 패널
+
+- [ ] **YTP-207** 좌측 네비게이션·중앙 페이지·우측 상시 플레이어/재생목록 레이아웃 및 메뉴 이동 중 플레이어 유지 — 코드 구현, Windows WebView2 화면·재생 검증 대기
+
 **Phase 2 완료 조건**
 
 1. Windows Wails WebView2에서 YouTube IFrame API 로드 및 영상 재생 성공 (Referer·Origin 요구사항 확인)
@@ -79,6 +83,10 @@
 
 - [ ] **YTP-305** YouTube 재생목록 URL 가져오기 — yt-dlp flat JSON 메타데이터 분석 및 가져오기 확인 모달 구현; 실제 YouTube API/도구 연동 검증 대기
 - [ ] **YTP-306** 원본 변경사항 검토 — 추가된 영상/원본에서 사라진 영상 비교, 새 영상만 추가, 로컬 순서·삭제 보존 구현; 실제 분석 데이터 검증 대기
+
+### Unit D: 현재 재생 큐 저장
+
+- [ ] **YTP-308** 우측 재생 큐를 이름을 지정해 새 로컬 플레이리스트로 저장 — 기존 SQLite 트랜잭션·중복 제외·순서 보존 및 목록 갱신 연결, 회귀 테스트 작성; 실행 검증 대기
 
 **Phase 3 완료 조건**
 
@@ -186,3 +194,5 @@
 - 2026-11-24 Phase 1 YTP-105 후속 수정: Deno Windows 배포 체크섬의 PowerShell `Get-FileHash | Format-List` 형식을 파일명 및 SHA256 알고리즘 검증과 함께 처리하도록 `prepare-windows-tools.ps1` 수정. 기존 GNU 체크섬·단일 해시 포맷과 SHA-256 비교 유지; Windows 다운로드 실기 검증 대기. CI 실행하지 않음.
 - 2026-11-24 Phase 1 YTP-102 후속 수정: 상위 디렉터리의 Yarn 프로젝트 탐지로 `frontend` 설치가 차단되는 문제를 방지하기 위해 `frontend/yarn.lock` 빈 프로젝트 경계 파일을 Git에 추가. 첫 Windows Yarn 설치에서 실제 잠금 정보 생성 및 전체 빌드 검증 대기. CI 실행하지 않음.
 - 2026-11-24 Phase 1 YTP-101 후속 수정: `wails.json`의 name/productName에서 XML에 안전하지 않은 `&`를 `and`로 변경하고, Windows 개발/빌드 진입점에서 기존 생성 manifest의 잘못된 앱 이름을 제한적으로 교정하도록 구현. 화면 제목·SQLite 및 WebView2 데이터 경로·출력 EXE 이름 유지. Windows PowerShell/Wails 빌드 실기 검증 대기. CI 실행하지 않음.
+
+- 2026-11-24 UI 정리 YTP-207/308: 세 영역 레이아웃, 메뉴 이동 시 플레이어 유지, 현재 큐의 새 로컬 목록 저장 및 즉시 목록 갱신 구현. 소스 변경 검토 및 SQLite 회귀 테스트 작성; 현지 실행 환경은 GitHub DNS 접근 불가, Go 1.23.2 및 Node 22.16.0으로 요구 버전 미달. 전체 타입 검사·빌드·Windows 실기 및 Go 테스트 미실행. CI는 수동 실행하지 않음.

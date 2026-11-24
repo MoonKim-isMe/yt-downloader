@@ -114,3 +114,45 @@ body { font-family: 'Segoe UI', 'Malgun Gothic', sans-serif; }
 .download-notice { margin-top:20px; }
 @media(max-width:1450px){.download-setup{grid-template-columns:repeat(2,minmax(0,1fr));}}
 @media(max-width:920px){.download-setup{grid-template-columns:1fr;}}
+
+/* Persistent three-column workspace: only the active page and queue scroll. */
+.app-layout { height:100vh; min-height:0; overflow:hidden; }
+.app-content-layout { min-width:0; min-height:0; overflow:hidden; }
+.app-header { flex-shrink:0; padding:16px 24px!important; }
+.app-main { min-height:0; min-width:0; overflow:auto; padding:20px 24px 32px; container-type:inline-size; }
+.app-player-sidebar { flex:0 0 clamp(340px, 28vw, 440px); min-width:0; min-height:0; overflow-y:auto; padding:16px 12px; border-inline-start:1px solid rgba(130,140,160,.22); }
+.app-player-sidebar .player-layout { display:flex; flex-direction:column; gap:12px; min-height:100%; }
+.app-player-sidebar .player-card { flex-shrink:0; }
+.app-player-sidebar .ant-card-head { padding-inline:14px; }
+.app-player-sidebar .ant-card-body { padding:14px; }
+.app-player-sidebar .player-empty { min-height:0; aspect-ratio:16/9; }
+.app-player-sidebar .player-video-shell { min-height:200px; }
+.app-player-sidebar .player-video-details { flex-direction:column; align-items:flex-start; gap:6px; margin-top:10px; }
+.app-player-sidebar .player-video-title { white-space:normal; overflow-wrap:anywhere; max-width:100%; }
+.app-player-sidebar .player-controls { gap:8px; }
+.app-player-sidebar .player-volume { min-width:125px; flex:1; }
+.app-player-sidebar .player-volume .ant-slider { min-width:65px; }
+.app-player-sidebar .player-modes { margin-top:12px; padding-top:10px; }
+.app-player-sidebar .player-queue-card { display:flex; flex-direction:column; flex:1; min-height:150px; }
+.app-player-sidebar .player-queue-card .ant-card-body { min-height:0; display:flex; flex-direction:column; flex:1; }
+.player-queue-list { max-height:clamp(120px, 34vh, 500px); overflow-y:auto; }
+.app-player-sidebar .player-queue-item { flex-wrap:wrap; gap:4px; padding:8px 6px!important; }
+.app-player-sidebar .player-queue-item .ant-list-item-meta { min-width:0; flex:1 1 100%; }
+.app-player-sidebar .player-queue-item .ant-list-item-meta-title .ant-space { max-width:100%; }
+.app-player-sidebar .player-queue-item .ant-list-item-meta-title .ant-space-item:first-child { min-width:0; }
+.app-player-sidebar .player-queue-title { display:block; max-width:100%; }
+.app-player-sidebar .player-queue-item .ant-list-item-action { margin-inline-start:0; }
+.player-page-links { margin-top:18px; }
+.player-page-links .ant-btn { max-width:100%; white-space:normal; height:auto; }
+.player-save-name { margin:14px 0; }
+@container (max-width:740px) {
+  .settings-grid, .playlist-layout, .download-setup { grid-template-columns:minmax(0,1fr); }
+  .playlist-sidebar { min-height:0; }
+  .playlist-heading-row, .tool-row { flex-wrap:wrap; }
+  .playlist-video-item, .download-task-row { flex-wrap:wrap; }
+  .playlist-video-item .ant-list-item-action, .download-task-row .ant-list-item-action { margin-inline-start:0; }
+}
+@media(max-width:1200px) {
+  .app-main { padding:16px; }
+  .app-header { padding-inline:16px!important; }
+}
