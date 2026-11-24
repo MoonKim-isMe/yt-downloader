@@ -6,7 +6,7 @@ export type DownloadStatus = 'queued' | 'running' | 'completed' | 'failed' | 'ca
 
 export interface Segment { startSeconds: number; endSeconds: number }
 export interface DownloadRequest {
-  videoId: string; title: string; publishDate?: string;
+  videoId: string; title: string; publishDate?: string; profileId?: string;
   mode: DownloadMode; format?: VideoFormat | 'mp3'; outputDir?: string;
   fragments: 1 | 2 | 4 | 8; rateLimitKiB: number; segment?: Segment;
 }
@@ -51,13 +51,13 @@ export function appendUnique(items: QueueVideo[], incoming: QueueVideo[]): Queue
 }
 export function buildRequests(items: QueueVideo[], options: {
   mode: DownloadMode; format: VideoFormat; fragments: 1 | 2 | 4 | 8;
-  rateLimitKiB: number; segment?: Segment;
+  rateLimitKiB: number; segment?: Segment; profileId?: string;
 }): DownloadRequest[] {
   if (!items.length) throw new Error('다운로드할 영상을 추가해 주세요.');
   if (items.length > 1 && options.segment) throw new Error('구간 다운로드는 한 번에 한 영상만 선택해 주세요.');
   return items.map(item => ({videoId:item.id,title:item.title,mode:options.mode,
     format: options.mode === 'video' ? options.format : 'mp3', fragments:options.fragments,
-    rateLimitKiB:options.rateLimitKiB, ...(options.segment ? {segment:options.segment} : {})}));
+    rateLimitKiB:options.rateLimitKiB, ...(options.profileId ? {profileId:options.profileId} : {}), ...(options.segment ? {segment:options.segment} : {})}));
 }
 export function formatBytes(value: number): string {
   if (!Number.isFinite(value) || value <= 0) return '0 B';

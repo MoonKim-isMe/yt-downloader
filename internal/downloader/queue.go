@@ -153,6 +153,7 @@ func (q *Queue) Retry(id string) (Task, error) {
 	}
 	t.Status = "queued"
 	t.Error = ""
+	t.ErrorCode = ""
 	t.Progress = Progress{}
 	t.FinalPath = ""
 	updateTask(t)
@@ -302,6 +303,8 @@ func (q *Queue) run(ctx context.Context, id string, req Request) {
 		case err != nil:
 			t.Status = "failed"
 			t.Error = err.Error()
+            var failure *Failure
+            if errors.As(err, &failure) { t.ErrorCode = failure.Code }
 			t.FinalPath = result.FinalPath
 		default:
 			t.Status = "completed"

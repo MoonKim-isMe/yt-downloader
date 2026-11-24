@@ -124,6 +124,23 @@ func Open(path string) (*Database, error) {
 		conn.Close()
 		return nil, err
 	}
+
+    // Version 5: only references to locally managed auth sources are stored.
+    if _, err = conn.Exec(`CREATE TABLE IF NOT EXISTS auth_profiles (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        cookies_file TEXT NOT NULL DEFAULT '',
+        browser TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL
+    )`); err != nil {
+        conn.Close()
+        return nil, err
+    }
+    if _, err = conn.Exec(`INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (5, ?)`, time.Now().UTC().Format(time.RFC3339)); err != nil {
+        conn.Close()
+        return nil, err
+    }
 	return &Database{db: conn, path: path}
 }
 

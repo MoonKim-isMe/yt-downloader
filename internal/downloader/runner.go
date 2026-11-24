@@ -20,7 +20,24 @@ type Runner func(context.Context, Request, func(Progress)) (Result, error)
 
 // Execute runs yt-dlp without a shell. Raw stderr is never forwarded to the UI,
 // because it may contain signed media URLs or other private data.
+// Execute performs one normal download. Only a confirmed HLS fragment-transfer
+// failure can trigger one FFmpeg HLS fallback; auth and access failures never do.
 func Execute(tools Tools) Runner {
+    first := executeOnce(tools)
+    return func(ctx context.Context, request Request, report func(Progress)) (Result, error) {
+        result, err := first(ctx, request, report)
+        var failure *Failure
+        if err != nil && request.Segment == nil && !tools.ForceFFmpegHLS &&
+            ctx.Err() == nil && errors.As(err, &failure) && failure.Code == "stream" {
+            alternative := tools
+            alternative.ForceFFmpegHLS = true
+            return executeOnce(alternative)(ctx, request, report)
+        }
+        return result, err
+    }
+}
+
+func executeOnce(tools Tools) Runner {
 	return func(ctx context.Context, request Request, report func(Progress)) (Result, error) {
 		r, err := Validate(request)
 		if err != nil {
@@ -125,25 +142,49 @@ func Execute(tools Tools) Runner {
 	}
 }
 
+// Failure is a deliberately sanitized error; raw yt-dlp stderr can contain
+// signed URLs, authentication material, or local cookie-file paths.
+type Failure struct {
+    Code string
+    Message string
+}
+func (f *Failure) Error() string { return f.Message }
+
 func classifyFailure(err error, diagnostic string) error {
-	if errors.Is(err, context.Canceled) {
-		return err
-	}
-	low := strings.ToLower(diagnostic)
-	switch {
-	case strings.Contains(low, "sign in"), strings.Contains(low, "login"), strings.Contains(low, "cookies"), strings.Contains(low, "403 forbidden"):
-		return errors.New("로그인이 필요하거나 접근 권한이 없는 영상입니다. 인증은 Phase 5에서 지원합니다")
-	case strings.Contains(low, "private video"), strings.Contains(low, "video unavailable"), strings.Contains(low, "not available"):
-		return errors.New("영상이 비공개이거나 현재 재생할 수 없습니다")
-	case strings.Contains(low, "429"), strings.Contains(low, "too many requests"):
-		return errors.New("요청 제한이 발생했습니다. 잠시 후 재시도해 주세요")
-	case strings.Contains(low, "requested format"):
-		return errors.New("요청한 영상 형식으로 저장할 수 없습니다")
-	default:
-		var exit *exec.ExitError
-		if errors.As(err, &exit) {
-			return errors.New("yt-dlp 다운로드가 실패했습니다 (종료 코드 " + strconv.Itoa(exit.ExitCode()) + ")")
-		}
-		return errors.New("yt-dlp 다운로드가 실패했습니다")
-	}
+    if errors.Is(err, context.Canceled) { return err }
+    low := strings.ToLower(diagnostic)
+    fail := func(code, msg string) error { return &Failure{Code: code, Message: msg} }
+    switch {
+    case strings.Contains(low,"sign in"), strings.Contains(low,"log in"), strings.Contains(low,"login"),
+        strings.Contains(low,"confirm you're not a bot"), strings.Contains(low,"cookies"),
+        strings.Contains(low,"authentication required"):
+        return fail("auth", "YouTube 로그인이 필요하거나 인증이 만료되었습니다. 설정에서 인증 프로필을 확인해 주세요")
+    case strings.Contains(low,"members-only"), strings.Contains(low,"members only"),
+        strings.Contains(low,"private video"), strings.Contains(low,"this video is private"):
+        return fail("access", "비공개 또는 멤버십 전용 영상입니다. 접근 권한을 확인해 주세요")
+    case strings.Contains(low,"not available in your country"), strings.Contains(low,"not available in your region"):
+        return fail("region", "현재 지역에서는 접근할 수 없는 영상입니다")
+    case strings.Contains(low,"403 forbidden"), strings.Contains(low,"http error 403"),
+        strings.Contains(low,"access denied"), strings.Contains(low,"permission denied"):
+        return fail("access", "영상 또는 스트림 접근이 거부되었습니다. 계정 권한과 쿠키 상태를 확인해 주세요")
+    case strings.Contains(low,"429"), strings.Contains(low,"too many requests"):
+        return fail("rate_limit", "요청 제한이 발생했습니다. 잠시 후 다시 시도해 주세요")
+    case strings.Contains(low,"failed to download fragment"),
+        strings.Contains(low,"unable to download fragment"),
+        strings.Contains(low,"fragment retries exhausted"),
+        strings.Contains(low,"error downloading segment"):
+        return fail("stream", "HLS/DASH 조각 다운로드가 실패했습니다. 네트워크 또는 스트림 상태를 확인해 주세요")
+    case strings.Contains(low,"requested format"):
+        return fail("format", "요청한 영상 형식으로 저장할 수 없습니다")
+    case strings.Contains(low,"video unavailable"), strings.Contains(low,"not available"):
+        return fail("unavailable", "현재 재생하거나 다운로드할 수 없는 영상입니다")
+    case strings.Contains(low,"timed out"), strings.Contains(low,"connection reset"):
+        return fail("network", "네트워크 연결이 불안정하여 다운로드에 실패했습니다")
+    default:
+        var exit *exec.ExitError
+        if errors.As(err, &exit) {
+            return fail("unknown", "yt-dlp 다운로드가 실패했습니다 (종료 코드 "+strconv.Itoa(exit.ExitCode())+")")
+        }
+        return fail("unknown", "yt-dlp 다운로드가 실패했습니다")
+    }
 }
