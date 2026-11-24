@@ -46,10 +46,20 @@ body { font-family: 'Segoe UI', 'Malgun Gothic', sans-serif; }
 .player-volume .ant-slider { flex:1; min-width:90px; }
 .player-modes { margin:0 0 14px; padding:12px; border-radius:8px; background:rgba(130,140,160,.14); flex-shrink:0; }
 .theme-dark .player-modes { background:rgba(130,140,160,.19); }
-.player-queue-item { border-radius:7px; padding:10px 8px!important; }
-.player-queue-item.is-current { background:rgba(75,114,203,.07); }
+.player-queue-item {
+  border:1px solid rgba(130,140,160,.20);
+  border-radius:8px;
+  background:rgba(130,140,160,.09);
+  transition:background-color .15s, border-color .15s;
+}
+.player-queue-item:hover { background:rgba(130,140,160,.15); border-color:rgba(130,140,160,.32); }
+.player-queue-item.is-current { background:rgba(75,114,203,.14); border-color:rgba(75,114,203,.38); }
+.player-queue-item.is-current:hover { background:rgba(75,114,203,.19); border-color:rgba(75,114,203,.48); }
+.theme-dark .player-queue-item { background:rgba(130,140,160,.14); border-color:rgba(130,140,160,.24); }
+.theme-dark .player-queue-item:hover { background:rgba(130,140,160,.21); border-color:rgba(130,140,160,.38); }
+.theme-dark .player-queue-item.is-current { background:rgba(75,114,203,.23); border-color:rgba(100,145,235,.48); }
+.theme-dark .player-queue-item.is-current:hover { background:rgba(75,114,203,.30); border-color:rgba(100,145,235,.60); }
 .player-queue-title { max-width:205px; }
-.player-id { font-size:12px; }
 @media(max-width:1200px) { .player-layout { grid-template-columns:1fr; } }
 
 /* Phase 3 — editable local playlists */
@@ -136,7 +146,9 @@ body { font-family: 'Segoe UI', 'Malgun Gothic', sans-serif; }
 .app-player-sidebar .player-queue-card { display:flex; flex-direction:column; flex:1; min-height:150px; }
 .app-player-sidebar .player-queue-card .ant-card-body { min-height:0; display:flex; flex-direction:column; flex:1; }
 .player-queue-list { max-height:clamp(120px, 34vh, 500px); overflow-y:auto; }
-.app-player-sidebar .player-queue-item { flex-wrap:wrap; gap:4px; padding:8px 6px!important; }
+.app-player-sidebar .player-queue-list .ant-list-items { display:flex; flex-direction:column; gap:8px; }
+.app-player-sidebar .player-queue-list .player-queue-item { flex-wrap:wrap; gap:6px; padding:12px 10px!important; }
+.app-player-sidebar .player-queue-item .ant-list-item-meta-title { margin-bottom:0; }
 .app-player-sidebar .player-queue-item .ant-list-item-meta { min-width:0; flex:1 1 100%; }
 .app-player-sidebar .player-queue-item .ant-list-item-meta-title .ant-space { max-width:100%; }
 .app-player-sidebar .player-queue-item .ant-list-item-meta-title .ant-space-item:first-child { min-width:0; }

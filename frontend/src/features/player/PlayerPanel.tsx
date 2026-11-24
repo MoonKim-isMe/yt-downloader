@@ -321,7 +321,7 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
               }} />
             </Space>
           </div>
-          <List className="player-queue-list" dataSource={state.queue} locale={{ emptyText: '재생 대기 중인 영상이 없습니다.' }}
+          <List className="player-queue-list" split={false} dataSource={state.queue} locale={{ emptyText: '재생 대기 중인 영상이 없습니다.' }}
             renderItem={(video, index) => (
               <List.Item className={`player-queue-item ${state.currentIndex === index ? 'is-current' : ''}`}
                 actions={[
@@ -329,8 +329,7 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
                   <Button key="download" type="text" size="small" onClick={() => onDownload?.([video])}>다운로드</Button>,
                   <Button key="remove" type="text" size="small" danger onClick={() => remove(index)}>제거</Button>,
                 ]}>
-                <List.Item.Meta title={<Space size={6}><Text ellipsis className="player-queue-title">{video.title === video.id ? `영상 ${video.id}` : video.title}</Text>{state.currentIndex === index ? <Tag color="processing">{status === 1 ? '재생 중' : '선택됨'}</Tag> : null}</Space>}
-                  description={<Text type="secondary" className="player-id">{video.id}</Text>} />
+                <List.Item.Meta title={<Space size={6}><Text ellipsis className="player-queue-title">{!video.title || video.title === video.id ? `제목 미확인 영상 ${index + 1}` : video.title}</Text>{state.currentIndex === index ? <Tag color="processing">{status === 1 ? '재생 중' : '선택됨'}</Tag> : null}</Space>} />
               </List.Item>
             )} />
         </Card>
