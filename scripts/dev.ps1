@@ -23,6 +23,7 @@ if (-not (Get-Command wails -ErrorAction SilentlyContinue)) {
     $env:Path = "$goBin;$env:Path"
 }
 
+& (Join-Path $PSScriptRoot 'repair-windows-manifest.ps1')
 & (Join-Path $PSScriptRoot 'prepare-windows-tools.ps1') -Force:$RefreshTools
 Push-Location (Join-Path $root 'frontend')
 try {

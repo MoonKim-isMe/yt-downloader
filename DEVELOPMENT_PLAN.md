@@ -14,7 +14,7 @@
 
 ### Unit A: 프로젝트 및 프론트엔드
 
-- [ ] **YTP-101** Wails v2.15 신규 프로젝트 구성 — 로컬 스캐폴드 작성, Windows 빌드 미검증
+- [ ] **YTP-101** Wails v2.15 신규 프로젝트 구성 — 로컬 스캐폴드 작성, Windows 빌드 미검증; Windows manifest XML 이름 및 기존 생성 파일 교정 처리 추가
 - [ ] **YTP-102** React 19, TypeScript, Ant Design v5, Tailwind CSS v4 적용 — 구현, `frontend/yarn.lock` 프로젝트 경계 초기 파일 추가, 의존성 설치/타입검사 및 실제 lockfile 생성 미검증
 
 ### Unit B: Go IPC 및 SQLite
@@ -185,3 +185,4 @@
 - 2026-11-24 Phase 5 후속 수정: `internal/persistence/database.go` `Open()`의 성공 반환값에 `nil`을 추가하여 Wails 바인딩 생성 중 Go 컴파일 반환값 개수 오류를 수정. 소스 정적 확인 완료; Windows `go mod tidy`/Wails 바인딩 재실행 검증 대기. CI 실행하지 않음.
 - 2026-11-24 Phase 1 YTP-105 후속 수정: Deno Windows 배포 체크섬의 PowerShell `Get-FileHash | Format-List` 형식을 파일명 및 SHA256 알고리즘 검증과 함께 처리하도록 `prepare-windows-tools.ps1` 수정. 기존 GNU 체크섬·단일 해시 포맷과 SHA-256 비교 유지; Windows 다운로드 실기 검증 대기. CI 실행하지 않음.
 - 2026-11-24 Phase 1 YTP-102 후속 수정: 상위 디렉터리의 Yarn 프로젝트 탐지로 `frontend` 설치가 차단되는 문제를 방지하기 위해 `frontend/yarn.lock` 빈 프로젝트 경계 파일을 Git에 추가. 첫 Windows Yarn 설치에서 실제 잠금 정보 생성 및 전체 빌드 검증 대기. CI 실행하지 않음.
+- 2026-11-24 Phase 1 YTP-101 후속 수정: `wails.json`의 name/productName에서 XML에 안전하지 않은 `&`를 `and`로 변경하고, Windows 개발/빌드 진입점에서 기존 생성 manifest의 잘못된 앱 이름을 제한적으로 교정하도록 구현. 화면 제목·SQLite 및 WebView2 데이터 경로·출력 EXE 이름 유지. Windows PowerShell/Wails 빌드 실기 검증 대기. CI 실행하지 않음.

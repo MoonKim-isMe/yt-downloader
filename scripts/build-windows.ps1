@@ -4,6 +4,7 @@ $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 if ($env:OS -ne 'Windows_NT') { throw 'Windows host required for portable EXE build.' }
 if (-not (Get-Command wails -ErrorAction SilentlyContinue)) { throw 'Install Wails v2.15.0 CLI first.' }
+& (Join-Path $PSScriptRoot 'repair-windows-manifest.ps1')
 & (Join-Path $PSScriptRoot 'prepare-windows-tools.ps1') -Force:$RefreshTools
 $manifest = Join-Path $root 'internal\toolchain\bundled\windows-amd64\bundle-manifest.generated.json'
 if (-not (Test-Path -LiteralPath $manifest)) { throw 'Verified tool manifest is required to package the application.' }

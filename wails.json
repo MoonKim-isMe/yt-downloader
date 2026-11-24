@@ -1,6 +1,6 @@
 {
   "$schema": "https://wails.io/schemas/config.v2.json",
-  "name": "YouTube Player & Downloader",
+  "name": "YouTube Player and Downloader",
   "outputfilename": "yt-downloader",
   "frontend:install": "powershell -NoProfile -ExecutionPolicy Bypass -File ../scripts/run-yarn.ps1 install",
   "frontend:build": "powershell -NoProfile -ExecutionPolicy Bypass -File ../scripts/run-yarn.ps1 build",
@@ -9,7 +9,7 @@
   "wailsjsdir": "./frontend/src/wailsjs",
   "author": {"name": "MoonKim"},
   "info": {
-    "productName": "YouTube Player & Downloader",
+    "productName": "YouTube Player and Downloader",
     "productVersion": "0.1.0",
     "comments": "YouTube player and local playlists",
     "companyName": "MoonKim",
