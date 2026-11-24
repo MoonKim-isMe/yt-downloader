@@ -54,6 +54,23 @@ export function removeFromQueue(state: PlaybackState, index: number): PlaybackSt
   return { ...state, queue, currentIndex, positionSeconds: index === state.currentIndex ? 0 : state.positionSeconds };
 }
 
+// Reordering uses positions, not video IDs: the queue may contain duplicate videos.
+export function moveQueueIndex(index: number, from: number, to: number): number {
+  if (index === from) return to;
+  if (from < to && index > from && index <= to) return index - 1;
+  if (from > to && index >= to && index < from) return index + 1;
+  return index;
+}
+
+export function reorderQueue(state: PlaybackState, from: number, to: number): PlaybackState {
+  const count = state.queue.length;
+  if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < 0 || from >= count || to >= count || from === to) return state;
+  const queue = [...state.queue];
+  const [item] = queue.splice(from, 1);
+  queue.splice(to, 0, item);
+  return { ...state, queue, currentIndex: moveQueueIndex(state.currentIndex, from, to) };
+}
+
 export function makeShufflePool(count: number, currentIndex: number): number[] {
   return Array.from({ length: count }, (_, i) => i).filter(i => i !== currentIndex);
 }

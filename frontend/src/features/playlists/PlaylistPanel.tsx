@@ -2,7 +2,7 @@ import { Alert, Button, Card, Empty, Input, List, Modal, Space, Spin, Tag, Typog
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
-  addPlaylistVideos, createPlaylist, deletePlaylist, importYouTubePlaylist, listPlaylists,
+  addPlaylistVideos, deletePlaylist, importYouTubePlaylist, listPlaylists,
   loadSelectedPlaylistId, previewYouTubePlaylist, removePlaylistVideo, renamePlaylist,
   reorderPlaylist, saveSelectedPlaylistId,
 } from '../../lib/backend';
@@ -14,7 +14,7 @@ import { comparePlaylistSource, reorderItemIds } from './playlistModel';
 const { Text, Title } = Typography;
 
 type Props = { revision?: number; onPlay: (playlist: LocalPlaylist, index: number) => void; onDownload?: (videos: QueueVideo[]) => void };
-type EditorMode = 'create' | 'rename' | null;
+type EditorMode = 'rename' | null;
 
 function errorText(error: unknown) { return error instanceof Error ? error.message : String(error); }
 
@@ -29,6 +29,7 @@ export default function PlaylistPanel({ onPlay, onDownload, revision = 0 }: Prop
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [videoURL, setVideoURL] = useState('');
   const [sourceURL, setSourceURL] = useState('');
+  const [importOpen, setImportOpen] = useState(false);
   const [preview, setPreview] = useState<YouTubePlaylistPreview | null>(null);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
@@ -74,8 +75,8 @@ export default function PlaylistPanel({ onPlay, onDownload, revision = 0 }: Prop
   const saveEditor = () => perform(async () => {
     const name = editorName.trim();
     if (!name || [...name].length > 100) throw new Error('이름은 1~100자로 입력해 주세요.');
-    const saved = editorMode === 'rename' && selected
-      ? await renamePlaylist(selected.id, name) : await createPlaylist(name);
+    if (!selected) return;
+    const saved = await renamePlaylist(selected.id, name);
     upsert(saved);
     select(saved.id);
     setEditorMode(null);
@@ -118,10 +119,12 @@ export default function PlaylistPanel({ onPlay, onDownload, revision = 0 }: Prop
   };
 
   const analyze = async (value: string) => {
+    if (!value.trim() || busy || analyzing) return;
     setAnalyzing(true); setError('');
     try {
       const info = await previewYouTubePlaylist(value);
       setPreview(info);
+      setImportOpen(false);
       setReviewOpen(true);
     } catch (reason) { setError(errorText(reason)); }
     finally { setAnalyzing(false); }
@@ -148,7 +151,7 @@ export default function PlaylistPanel({ onPlay, onDownload, revision = 0 }: Prop
   return (
     <div className="playlist-layout">
       <Card title={`내 플레이리스트 (${lists.length})`} className="content-card playlist-sidebar"
-        extra={<Button size="small" type="primary" disabled={actionsDisabled} onClick={() => { setEditorMode('create'); setEditorName(''); }}>새 목록</Button>}>
+        extra={<Button size="small" type="primary" disabled={actionsDisabled} onClick={() => { setSourceURL(''); setError(''); setImportOpen(true); }}>재생목록 가져오기</Button>}>
         {loading ? <div className="playlist-loading"><Spin /></div> : null}
         {!loading && !lists.length ? <Empty description="저장된 플레이리스트가 없습니다." /> : null}
         {!loading && lists.map(list => (
@@ -160,7 +163,7 @@ export default function PlaylistPanel({ onPlay, onDownload, revision = 0 }: Prop
         ))}
       </Card>
       <div className="playlist-details">
-        {error ? <Alert showIcon type="error" message="작업을 완료하지 못했습니다" description={error} closable onClose={() => setError('')} /> : null}
+        {error && !importOpen ? <Alert showIcon type="error" message="작업을 완료하지 못했습니다" description={error} closable onClose={() => setError('')} /> : null}
         {selected ? (
           <Card className="content-card" title={<Space wrap><span>{selected.name}</span>{selected.sourceId ? <Tag color="blue">YouTube 원본 연결</Tag> : null}</Space>}
             extra={<Space wrap>
@@ -202,18 +205,20 @@ export default function PlaylistPanel({ onPlay, onDownload, revision = 0 }: Prop
                 </List.Item>
               )} />
           </Card>
-        ) : <Card className="content-card"><Empty description="재생목록을 만들거나 왼쪽에서 선택해 주세요." /></Card>}
-        <Card title="YouTube 재생목록 가져오기" className="content-card">
-          <Text type="secondary" className="playlist-import-note">공개 YouTube 재생목록의 영상 정보를 가져와 로컬에 저장합니다. 영상 파일을 다운로드하지 않습니다.</Text>
-          <Space.Compact block>
-            <Input value={sourceURL} placeholder="https://www.youtube.com/playlist?list=..." aria-label="YouTube 재생목록 URL" disabled={actionsDisabled}
-              onChange={event => setSourceURL(event.target.value)} onPressEnter={() => void analyze(sourceURL)} />
-            <Button loading={analyzing} disabled={!sourceURL.trim() || busy} onClick={() => void analyze(sourceURL)}>분석</Button>
-          </Space.Compact>
-        </Card>
+        ) : <Card className="content-card"><Empty description="왼쪽에서 재생목록을 가져오거나 저장된 목록을 선택해 주세요." /></Card>}
       </div>
 
-      <Modal title={editorMode === 'create' ? '새 플레이리스트' : '플레이리스트 이름 변경'} open={editorMode !== null}
+      <Modal title="YouTube 재생목록 가져오기" open={importOpen} okText="분석" cancelText="취소"
+        confirmLoading={analyzing} closable={!analyzing} maskClosable={!analyzing}
+        cancelButtonProps={{disabled:analyzing}} okButtonProps={{disabled:!sourceURL.trim() || actionsDisabled}}
+        onCancel={() => { if (!analyzing) { setImportOpen(false); setError(''); } }}
+        onOk={() => void analyze(sourceURL)}>
+        <Text type="secondary" className="playlist-import-note">공개 YouTube 재생목록의 영상 정보를 가져와 로컬에 저장합니다. 영상 파일을 다운로드하지 않습니다.</Text>
+        <Input value={sourceURL} placeholder="https://www.youtube.com/playlist?list=..." aria-label="YouTube 재생목록 URL"
+          disabled={actionsDisabled} onChange={event => setSourceURL(event.target.value)} onPressEnter={() => void analyze(sourceURL)} />
+        {error ? <Alert className="playlist-review-alert" showIcon type="error" message={error} /> : null}
+      </Modal>
+      <Modal title="플레이리스트 이름 변경" open={editorMode !== null}
         onCancel={() => setEditorMode(null)} onOk={() => void saveEditor()} confirmLoading={busy} okText="저장" okButtonProps={{disabled:!editorName.trim()}}>
         <Input autoFocus value={editorName} maxLength={100} aria-label="플레이리스트 이름" placeholder="재생목록 이름" onChange={event => setEditorName(event.target.value)} onPressEnter={() => void saveEditor()} />
       </Modal>

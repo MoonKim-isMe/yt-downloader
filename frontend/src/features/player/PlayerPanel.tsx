@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 
 import { createPlaylistFromQueue, enqueueDownloads, getPlaybackState, savePlaybackState } from '../../lib/backend';
 import { appendToQueue, canonicalVideoUrl, defaultPlaybackState, formatSeconds, makeShufflePool,
-  nextQueueIndex, parseYouTubeVideoUrl, removeFromQueue } from './playerModel';
+  moveQueueIndex, nextQueueIndex, parseYouTubeVideoUrl, removeFromQueue, reorderQueue } from './playerModel';
 import type { PlaybackState, QueueVideo, RepeatMode } from './playerModel';
 import YouTubeFrame from './YouTubeFrame';
 import type { FrameHandle } from './YouTubeFrame';
@@ -67,6 +67,8 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
   const hydratedRef = useRef(false);
   const shufflePoolRef = useRef<number[]>([]);
   const historyRef = useRef<number[]>([]);
+  const draggedQueueIndex = useRef<number | null>(null);
+  const [queueDropIndex, setQueueDropIndex] = useState<number | null>(null);
   const lastRecordedSecond = useRef(-1);
   const saveChainRef = useRef<Promise<void>>(Promise.resolve());
 
@@ -158,6 +160,7 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
       return;
     }
     if (backtrack && current.currentIndex !== index) historyRef.current.push(current.currentIndex);
+    setLoadNonce(value => value + 1);
     lastRecordedSecond.current = -1;
     setPlayerError('');
     setCurrentTime(0);
@@ -199,6 +202,7 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
     try {
       const video = parseYouTubeVideoUrl(url);
       const next = appendToQueue(stateRef.current, video);
+      setLoadNonce(value => value + 1);
       update(next);
       historyRef.current = [];
       shufflePoolRef.current = makeShufflePool(next.queue.length, next.currentIndex);
@@ -226,10 +230,26 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
     historyRef.current = [];
     shufflePoolRef.current = makeShufflePool(next.queue.length, next.currentIndex);
     if (wasCurrent) {
+      setLoadNonce(value => value + 1);
       setCurrentTime(0);
       setDuration(0);
       if (!next.queue.length) setReady(false);
     }
+  };
+
+  const moveQueueItem = (from: number, to: number) => {
+    const previous = stateRef.current;
+    const next = reorderQueue(previous, from, to);
+    if (next === previous) return;
+    // Keep the active selection, shuffle progress and previous-video history intact.
+    historyRef.current = historyRef.current.map(index => moveQueueIndex(index, from, to));
+    shufflePoolRef.current = shufflePoolRef.current.map(index => moveQueueIndex(index, from, to));
+    update(next);
+  };
+
+  const clearQueueDrag = () => {
+    draggedQueueIndex.current = null;
+    setQueueDropIndex(null);
   };
 
   const handleStatus = (code: number, eventVideoId: string) => {
@@ -310,7 +330,7 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
           {hydrated && current ? (
             <>
               <div className="player-video-shell">
-                <YouTubeFrame ref={playerRef} videoId={current.id} selectionKey={`${loadNonce}:${state.currentIndex}:${current.id}`} autoplay={autoPlayNew} startSeconds={state.positionSeconds}
+                <YouTubeFrame ref={playerRef} videoId={current.id} selectionKey={`${loadNonce}:${current.id}`} autoplay={autoPlayNew} startSeconds={state.positionSeconds}
                   volume={state.volume} onStatus={handleStatus} onError={setPlayerError}
                   onTitle={handleTitle} onReady={() => setReady(true)} />
               </div>
@@ -393,7 +413,36 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
               const isCurrent = state.currentIndex === index;
               const title = !video.title || video.title === video.id ? `제목 미확인 영상 ${index + 1}` : video.title;
               return (
-                <List.Item className={`player-queue-item ${isCurrent ? 'is-current' : ''}`}>
+                <List.Item className={`player-queue-item ${isCurrent ? 'is-current' : ''}`}
+                  style={queueDropIndex === index ? {outline:'2px solid #4a72cb', outlineOffset:-2} : undefined}
+                  onDragOver={event => {
+                    if (draggedQueueIndex.current === null) return;
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = 'move';
+                    setQueueDropIndex(index === draggedQueueIndex.current ? null : index);
+                  }}
+                  onDrop={event => {
+                    const from = draggedQueueIndex.current;
+                    if (from === null) return;
+                    event.preventDefault();
+                    clearQueueDrag();
+                    moveQueueItem(from, index);
+                  }}>
+                  <Button type="text" size="small" draggable={hydrated && state.queue.length > 1}
+                    disabled={!hydrated || state.queue.length < 2}
+                    title="드래그 또는 방향키(↑/↓)로 순서 변경" aria-label={`${title} 순서 변경`}
+                    style={{cursor:state.queue.length > 1 ? 'grab' : 'default', flexShrink:0, paddingInline:2}}
+                    onDragStart={event => {
+                      draggedQueueIndex.current = index;
+                      event.dataTransfer.effectAllowed = 'move';
+                      event.dataTransfer.setData('text/plain', String(index));
+                    }}
+                    onDragEnd={clearQueueDrag}
+                    onKeyDown={event => {
+                      if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+                      event.preventDefault();
+                      moveQueueItem(index, index + (event.key === 'ArrowUp' ? -1 : 1));
+                    }}>⋮⋮</Button>
                   <Button type="text" className="player-queue-play"
                     icon={<PlaybackIcon name="play" />} title={isCurrent ? '처음부터 재생' : '재생'}
                     aria-label={`${title} ${isCurrent ? '처음부터 재생' : '재생'}`} onClick={() => changeSelection(index)} />
