@@ -44,8 +44,8 @@ body { font-family: 'Segoe UI', 'Malgun Gothic', sans-serif; }
 .player-controls { display:flex; justify-content:space-between; align-items:center; gap:18px; margin-top:8px; flex-wrap:wrap; }
 .player-volume { display:flex; gap:12px; align-items:center; min-width:160px; }
 .player-volume .ant-slider { flex:1; min-width:90px; }
-.player-modes { margin-top:20px; padding-top:16px; border-top:1px solid rgba(130,140,160,.2); }
-.player-queue-note { display:block; margin-bottom:14px; font-size:13px; }
+.player-modes { margin:0 0 14px; padding:12px; border-radius:8px; background:rgba(130,140,160,.14); flex-shrink:0; }
+.theme-dark .player-modes { background:rgba(130,140,160,.19); }
 .player-queue-item { border-radius:7px; padding:10px 8px!important; }
 .player-queue-item.is-current { background:rgba(75,114,203,.07); }
 .player-queue-title { max-width:205px; }
@@ -122,7 +122,8 @@ body { font-family: 'Segoe UI', 'Malgun Gothic', sans-serif; }
 .app-main { min-height:0; min-width:0; overflow:auto; padding:20px 24px 32px; container-type:inline-size; }
 .app-player-sidebar { flex:0 0 clamp(340px, 28vw, 440px); min-width:0; min-height:0; overflow-y:auto; padding:16px 12px; border-inline-start:1px solid rgba(130,140,160,.22); }
 .app-player-sidebar .player-layout { display:flex; flex-direction:column; gap:12px; min-height:100%; }
-.app-player-sidebar .player-card { flex-shrink:0; }
+.app-player-sidebar .player-current-region { min-width:0; flex-shrink:0; }
+.app-player-sidebar .player-queue-region { min-width:0; flex:1; display:flex; flex-direction:column; }
 .app-player-sidebar .ant-card-head { padding-inline:14px; }
 .app-player-sidebar .ant-card-body { padding:14px; }
 .app-player-sidebar .player-empty { min-height:0; aspect-ratio:16/9; }
@@ -132,7 +133,6 @@ body { font-family: 'Segoe UI', 'Malgun Gothic', sans-serif; }
 .app-player-sidebar .player-controls { gap:8px; }
 .app-player-sidebar .player-volume { min-width:125px; flex:1; }
 .app-player-sidebar .player-volume .ant-slider { min-width:65px; }
-.app-player-sidebar .player-queue-card .player-modes { margin:0 0 12px; padding:0 0 12px; border-top:0; border-bottom:1px solid rgba(130,140,160,.2); }
 .app-player-sidebar .player-queue-card { display:flex; flex-direction:column; flex:1; min-height:150px; }
 .app-player-sidebar .player-queue-card .ant-card-body { min-height:0; display:flex; flex-direction:column; flex:1; }
 .player-queue-list { max-height:clamp(120px, 34vh, 500px); overflow-y:auto; }
@@ -155,4 +155,36 @@ body { font-family: 'Segoe UI', 'Malgun Gothic', sans-serif; }
 @media(max-width:1200px) {
   .app-main { padding:16px; }
   .app-header { padding-inline:16px!important; }
+}
+
+/* Dedicated now-playing page: change layout only, never move or remount the iframe. */
+.app-layout.is-now-playing .app-content-layout { display:none; }
+.app-layout.is-now-playing .app-player-sidebar { flex:1 1 0; padding:0; overflow:hidden; border-inline-start:0; }
+.app-layout.is-now-playing .player-layout {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) clamp(340px,28vw,440px);
+  align-items:stretch;
+  gap:0;
+  height:100%;
+  min-height:0;
+}
+.app-layout.is-now-playing .player-current-region { min-height:0; overflow:auto; padding:24px; }
+.app-layout.is-now-playing .player-current-region .player-card { width:100%; }
+.app-layout.is-now-playing .player-current-region .ant-card-head { padding-inline:20px; }
+.app-layout.is-now-playing .player-current-region .ant-card-body { padding:20px; }
+.app-layout.is-now-playing .player-current-region .player-video-shell { max-width:100%; margin-inline:auto; }
+.app-layout.is-now-playing .player-current-region .player-video-details { flex-direction:row; align-items:center; flex-wrap:wrap; }
+.app-layout.is-now-playing .player-current-region .player-controls { gap:16px; }
+.app-layout.is-now-playing .player-queue-region {
+  min-height:0;
+  overflow:hidden;
+  padding:16px 12px;
+  border-inline-start:1px solid rgba(130,140,160,.22);
+}
+.app-layout.is-now-playing .player-queue-card { min-height:0; }
+.app-layout.is-now-playing .player-queue-card .ant-card-head { flex-shrink:0; }
+.app-layout.is-now-playing .player-queue-list { flex:1; min-height:0; max-height:none; overflow-y:auto; }
+@media (max-width:1200px) {
+  .app-layout.is-now-playing .player-current-region { padding:16px; }
+  .app-layout.is-now-playing .player-current-region .ant-card-body { padding:14px; }
 }
