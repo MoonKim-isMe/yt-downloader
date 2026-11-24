@@ -345,16 +345,7 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
       </section>
       <aside className="player-queue-region" aria-label="재생목록">
         <Card title={<div className="player-queue-heading">재생목록 <span className="player-queue-count">{state.queue.length}</span></div>} className="content-card player-queue-card"
-          extra={<Space size={4} wrap className="player-queue-header-actions">
-            <Button size="small" type="text" className="player-queue-save" disabled={!hydrated || !state.queue.length} onClick={() => {
-              setSaveName(''); setSaveError(''); setSaveVideos(stateRef.current.queue.map(video => ({...video})));
-            }}>목록 저장</Button>
-            <Button size="small" type="text" className="player-queue-clear" disabled={!state.queue.length} onClick={() => {
-            update({ ...stateRef.current, queue: [], currentIndex: -1, positionSeconds: 0 });
-            historyRef.current = []; shufflePoolRef.current = [];
-            setReady(false); setPlayerError(''); setStatus(-1);
-          }}>전체 비우기</Button></Space>}>
-          <div className="player-queue-batch">
+          extra={<Space size={2} className="player-queue-header-actions">
             <Dropdown trigger={['click']} disabled={!hydrated || !state.queue.length || batchDownloading}
               menu={{
                 items: [
@@ -363,8 +354,8 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
                 ],
                 onClick: ({key}) => { if (key === 'video' || key === 'mp3') void downloadQueue(key); },
               }}>
-              <Button block size="small" className="player-queue-download-all"
-                icon={<PlaybackIcon name="download" />} loading={batchDownloading}
+              <Button size="small" type="text" className="player-queue-download-all"
+                loading={batchDownloading}
                 disabled={!hydrated || !state.queue.length || batchDownloading} aria-label="전체 다운로드 형식 선택"
                 title="전체 영상 다운로드 형식 선택">
                 전체 다운로드
@@ -373,8 +364,15 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
                 </svg>
               </Button>
             </Dropdown>
-            {batchDownloadError ? <Alert type="error" showIcon closable message={batchDownloadError} onClose={() => setBatchDownloadError('')} /> : null}
-          </div>
+            <Button size="small" type="text" className="player-queue-save" disabled={!hydrated || !state.queue.length} onClick={() => {
+              setSaveName(''); setSaveError(''); setSaveVideos(stateRef.current.queue.map(video => ({...video})));
+            }}>목록 저장</Button>
+            <Button size="small" type="text" className="player-queue-clear" disabled={!state.queue.length} onClick={() => {
+            update({ ...stateRef.current, queue: [], currentIndex: -1, positionSeconds: 0 });
+            historyRef.current = []; shufflePoolRef.current = [];
+            setReady(false); setPlayerError(''); setStatus(-1);
+          }}>전체 비우기</Button></Space>}>
+          {batchDownloadError ? <Alert className="player-queue-batch-error" type="error" showIcon closable message={batchDownloadError} onClose={() => setBatchDownloadError('')} /> : null}
           <div className="player-modes" role="group" aria-label="재생목록 재생 설정">
             <div className="player-repeat-control">
               <Text type="secondary">반복 재생</Text>
