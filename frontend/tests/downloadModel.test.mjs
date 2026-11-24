@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { appendUnique, buildRequests, formatBytes, parseSegment, parseTimestamp } from '../src/features/downloads/downloadModel.ts';
+import { appendUnique, buildQueueDownloadRequests, buildRequests, formatBytes, parseSegment, parseTimestamp } from '../src/features/downloads/downloadModel.ts';
 const first = {id:'dQw4w9WgXcQ',title:'Sample'};
 const second = {id:'M7lc1UVf-VE',title:'Video 2'};
 
@@ -27,4 +27,17 @@ test('builds batch requests and disallows batch segment extraction', () => {
 test('download size formatting',()=>{
   assert.equal(formatBytes(1024),'1.0 KiB');
   assert.equal(formatBytes(0),'0 B');
+});
+
+test('quick queue download preserves order and uses the requested format', () => {
+  const videos = [first, second, first];
+  for (const [mode, format] of [['video','mp4'], ['mp3','mp3']]) {
+    const requests = buildQueueDownloadRequests(videos, mode);
+    assert.deepEqual(requests.map(r => r.videoId), [first.id, second.id]);
+    assert.deepEqual(requests.map(r => r.title), [first.title, second.title]);
+    assert.ok(requests.every(r => r.mode === mode && r.format === format &&
+      r.fragments === 2 && r.rateLimitKiB === 0 && r.segment === undefined && r.profileId === undefined));
+  }
+  assert.throws(() => buildQueueDownloadRequests([], 'video'));
+  assert.throws(() => buildQueueDownloadRequests([{id:'invalid',title:'Invalid'}], 'mp3'));
 });

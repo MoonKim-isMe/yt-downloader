@@ -1,16 +1,39 @@
-import { Alert, Button, Card, Empty, Input, List, Modal, Select, Slider, Space, Switch, Tag, Typography, message } from 'antd';
+import { Alert, Button, Card, Dropdown, Empty, Input, List, Modal, Select, Slider, Space, Switch, Typography, message } from 'antd';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-import { createPlaylistFromQueue, getPlaybackState, savePlaybackState } from '../../lib/backend';
+import { createPlaylistFromQueue, enqueueDownloads, getPlaybackState, savePlaybackState } from '../../lib/backend';
 import { appendToQueue, canonicalVideoUrl, defaultPlaybackState, formatSeconds, makeShufflePool,
   nextQueueIndex, parseYouTubeVideoUrl, removeFromQueue } from './playerModel';
 import type { PlaybackState, QueueVideo, RepeatMode } from './playerModel';
 import YouTubeFrame from './YouTubeFrame';
 import type { FrameHandle } from './YouTubeFrame';
 import type { PlaylistPlayRequest } from '../playlists/playlistModel';
+import { buildQueueDownloadRequests } from '../downloads/downloadModel';
+import type { DownloadMode } from '../downloads/downloadModel';
 
 const { Text } = Typography;
+
+type PlaybackIconName = 'previous' | 'play' | 'pause' | 'next' | 'volume' | 'muted' | 'download' | 'remove';
+
+function PlaybackIcon({ name }: { name: PlaybackIconName }) {
+  return (
+    <svg className="player-control-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="currentColor">
+      {name === 'previous' && <path d="M5 5h2v14H5zM19 5v14L8 12z" />}
+      {name === 'play' && <path d="M8 4v16l13-8z" />}
+      {name === 'pause' && <path d="M7 5h4v14H7zM14 5h4v14h-4z" />}
+      {name === 'next' && <path d="M17 5h2v14h-2zM5 5v14l11-7z" />}
+      {name === 'download' && <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />}
+      {name === 'remove' && <path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />}
+      {(name === 'volume' || name === 'muted') && <>
+        <path d="M3 9h4l5-4v14l-5-4H3z" />
+        {name === 'volume'
+          ? <path d="M15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+          : <path d="m16 9 5 6m0-6-5 6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />}
+      </>}
+    </svg>
+  );
+}
 const REPEAT_OPTIONS: { label: string; value: RepeatMode }[] = [
   { label: '반복 없음', value: 'off' },
   { label: '한 곡 반복', value: 'one' },
@@ -27,6 +50,9 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
   const [saveError, setSaveError] = useState('');
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
+  const [batchDownloading, setBatchDownloading] = useState(false);
+  const [batchDownloadError, setBatchDownloadError] = useState('');
+  const batchDownloadingRef = useRef(false);
   const [playerError, setPlayerError] = useState('');
   const [storageError, setStorageError] = useState('');
   const [status, setStatus] = useState(-1);
@@ -247,6 +273,23 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
     }
   };
 
+  const downloadQueue = async (mode: DownloadMode) => {
+    if (!hydratedRef.current || batchDownloadingRef.current || !stateRef.current.queue.length) return;
+    batchDownloadingRef.current = true;
+    setBatchDownloading(true);
+    setBatchDownloadError('');
+    try {
+      const requests = buildQueueDownloadRequests(stateRef.current.queue, mode);
+      const tasks = await enqueueDownloads(requests);
+      message.success(`${mode === 'video' ? 'VOD' : 'MP3'} 다운로드 ${tasks.length}개를 등록했습니다. 다운로드 메뉴에서 확인할 수 있습니다.`);
+    } catch (error) {
+      setBatchDownloadError(error instanceof Error ? error.message : String(error));
+    } finally {
+      batchDownloadingRef.current = false;
+      setBatchDownloading(false);
+    }
+  };
+
   const current = state.queue[state.currentIndex];
   return (
     <div className="player-layout">
@@ -258,80 +301,117 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
         </Space.Compact>
         {inputError ? <Alert className="player-alert" showIcon type="warning" message={inputError} /> : null}
       </>, urlTarget) : null}
-      <Card className="content-card player-card" title="현재 재생 중">
-        {storageError ? <Alert className="player-alert" showIcon type="error" message="재생 상태 저장소 오류" description={storageError} /> : null}
-        {playerError ? <Alert className="player-alert" showIcon type="error" message="영상 재생에 실패했습니다" description={playerError} /> : null}
-        {!hydrated ? <div className="player-empty"><Text type="secondary">마지막 재생 상태를 불러오는 중입니다.</Text></div> : null}
-        {hydrated && !current ? <div className="player-empty"><Empty description="YouTube 영상 주소를 입력하여 재생을 시작해 주세요." /></div> : null}
-        {hydrated && current ? (
-          <>
-            <div className="player-video-shell">
-              <YouTubeFrame ref={playerRef} videoId={current.id} selectionKey={`${loadNonce}:${state.currentIndex}:${current.id}`} autoplay={autoPlayNew} startSeconds={state.positionSeconds}
-                volume={state.volume} onStatus={handleStatus} onError={setPlayerError}
-                onTitle={handleTitle} onReady={() => setReady(true)} />
+      <section className="player-current-region" aria-label="현재 재생 중">
+        <Card className="content-card player-card">
+          {storageError ? <Alert className="player-alert" showIcon type="error" message="재생 상태 저장소 오류" description={storageError} /> : null}
+          {playerError ? <Alert className="player-alert" showIcon type="error" message="영상 재생에 실패했습니다" description={playerError} /> : null}
+          {!hydrated ? <div className="player-empty"><Text type="secondary">마지막 재생 상태를 불러오는 중입니다.</Text></div> : null}
+          {hydrated && !current ? <div className="player-empty"><Empty description="YouTube 영상 주소를 입력하여 재생을 시작해 주세요." /></div> : null}
+          {hydrated && current ? (
+            <>
+              <div className="player-video-shell">
+                <YouTubeFrame ref={playerRef} videoId={current.id} selectionKey={`${loadNonce}:${state.currentIndex}:${current.id}`} autoplay={autoPlayNew} startSeconds={state.positionSeconds}
+                  volume={state.volume} onStatus={handleStatus} onError={setPlayerError}
+                  onTitle={handleTitle} onReady={() => setReady(true)} />
+              </div>
+              <div className="player-video-details">
+                <Text strong className="player-video-title">{current.title === current.id ? `영상 ${current.id}` : current.title}</Text>
+                <Space wrap><Button size="small" onClick={() => onDownload?.([current])}>이 영상 다운로드</Button><a href={canonicalVideoUrl(current.id)} target="_blank" rel="noreferrer">YouTube에서 보기</a></Space>
+              </div>
+              <div className="player-timeline">
+                <Text type="secondary">{formatSeconds(currentTime)}</Text>
+                <Slider value={Math.min(currentTime, Math.max(duration, 0))} min={0} max={Math.max(duration, 1)}
+                  disabled={!ready || duration <= 0} tooltip={{ formatter: value => formatSeconds(value ?? 0) }}
+                  onChange={time => { playerRef.current?.seek(time); setCurrentTime(time); }}
+                  onChangeComplete={time => update({ ...stateRef.current, positionSeconds: time })} />
+                <Text type="secondary">{formatSeconds(duration)}</Text>
+              </div>
+              <div className="player-controls">
+                <Space size={6} className="player-transport">
+                  <Button icon={<PlaybackIcon name="previous" />} title="이전" aria-label="이전 영상" onClick={handlePrevious} disabled={!ready} />
+                  <Button type="primary" icon={<PlaybackIcon name={status === 1 ? 'pause' : 'play'} />}
+                    title={status === 1 ? '일시정지' : '재생'} aria-label={status === 1 ? '일시정지' : '재생'}
+                    disabled={!ready} onClick={() => status === 1 ? playerRef.current?.pause() : playerRef.current?.play()} />
+                  <Button icon={<PlaybackIcon name="next" />} title="다음" aria-label="다음 영상" onClick={() => handleNext(false)} disabled={!ready} />
+                </Space>
+                <div className="player-volume">
+                  <span className="player-volume-icon" title={`볼륨 ${state.volume}%`}><PlaybackIcon name={state.volume === 0 ? 'muted' : 'volume'} /></span>
+                  <Slider min={0} max={100} value={state.volume} onChange={handleVolume} aria-label="볼륨" />
+                </div>
+              </div>
+            </>
+          ) : null}
+        </Card>
+      </section>
+      <aside className="player-queue-region" aria-label="재생목록">
+        <Card title={<div className="player-queue-heading">재생목록 <span className="player-queue-count">{state.queue.length}</span></div>} className="content-card player-queue-card"
+          extra={<Space size={2} className="player-queue-header-actions">
+            <Dropdown trigger={['click']} disabled={!hydrated || !state.queue.length || batchDownloading}
+              menu={{
+                items: [
+                  { key: 'video', label: 'VOD 다운로드 (MP4)' },
+                  { key: 'mp3', label: 'MP3 다운로드' },
+                ],
+                onClick: ({key}) => { if (key === 'video' || key === 'mp3') void downloadQueue(key); },
+              }}>
+              <Button size="small" type="text" className="player-queue-download-all"
+                loading={batchDownloading}
+                disabled={!hydrated || !state.queue.length || batchDownloading} aria-label="전체 다운로드 형식 선택"
+                title="전체 영상 다운로드 형식 선택">
+                전체 다운로드
+                <svg className="player-queue-dropdown-arrow" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false">
+                  <path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </Button>
+            </Dropdown>
+            <Button size="small" type="text" className="player-queue-save" disabled={!hydrated || !state.queue.length} onClick={() => {
+              setSaveName(''); setSaveError(''); setSaveVideos(stateRef.current.queue.map(video => ({...video})));
+            }}>목록 저장</Button>
+            <Button size="small" type="text" className="player-queue-clear" disabled={!state.queue.length} onClick={() => {
+            update({ ...stateRef.current, queue: [], currentIndex: -1, positionSeconds: 0 });
+            historyRef.current = []; shufflePoolRef.current = [];
+            setReady(false); setPlayerError(''); setStatus(-1);
+          }}>전체 비우기</Button></Space>}>
+          {batchDownloadError ? <Alert className="player-queue-batch-error" type="error" showIcon closable message={batchDownloadError} onClose={() => setBatchDownloadError('')} /> : null}
+          <div className="player-modes" role="group" aria-label="재생목록 재생 설정">
+            <div className="player-repeat-control">
+              <Text type="secondary">반복 재생</Text>
+              <Select<RepeatMode> aria-label="반복 재생" size="small" value={state.repeatMode} options={REPEAT_OPTIONS}
+                onChange={value => update({ ...stateRef.current, repeatMode: value })} />
             </div>
-            <div className="player-video-details">
-              <Text strong className="player-video-title">{current.title === current.id ? `영상 ${current.id}` : current.title}</Text>
-              <Space wrap><Button size="small" onClick={() => onDownload?.([current])}>이 영상 다운로드</Button><a href={canonicalVideoUrl(current.id)} target="_blank" rel="noreferrer">YouTube에서 보기</a></Space>
+            <div className="player-shuffle-control">
+              <Text type="secondary">셔플</Text>
+              <Switch size="small" aria-label="셔플" checked={state.shuffle} onChange={enabled => {
+                shufflePoolRef.current = makeShufflePool(stateRef.current.queue.length, stateRef.current.currentIndex);
+                historyRef.current = [];
+                update({ ...stateRef.current, shuffle: enabled });
+              }} />
             </div>
-            <div className="player-timeline">
-              <Text type="secondary">{formatSeconds(currentTime)}</Text>
-              <Slider value={Math.min(currentTime, Math.max(duration, 0))} min={0} max={Math.max(duration, 1)}
-                disabled={!ready || duration <= 0} tooltip={{ formatter: value => formatSeconds(value ?? 0) }}
-                onChange={time => { playerRef.current?.seek(time); setCurrentTime(time); }}
-                onChangeComplete={time => update({ ...stateRef.current, positionSeconds: time })} />
-              <Text type="secondary">{formatSeconds(duration)}</Text>
-            </div>
-            <div className="player-controls">
-              <Space wrap>
-                <Button onClick={handlePrevious} disabled={!ready}>이전</Button>
-                <Button type="primary" disabled={!ready} onClick={() => status === 1 ? playerRef.current?.pause() : playerRef.current?.play()}>
-                  {status === 1 ? '일시정지' : '재생'}
-                </Button>
-                <Button onClick={() => handleNext(false)} disabled={!ready}>다음</Button>
-              </Space>
-              <div className="player-volume"><Text type="secondary">볼륨</Text><Slider min={0} max={100} value={state.volume} onChange={handleVolume} aria-label="볼륨" /></div>
-            </div>
-          </>
-        ) : null}
-        <div className="player-modes">
-          <Space wrap align="center">
-            <Text>반복 재생</Text>
-            <Select<RepeatMode> value={state.repeatMode} options={REPEAT_OPTIONS} style={{ width: 135 }}
-              onChange={value => update({ ...stateRef.current, repeatMode: value })} />
-            <Text>셔플</Text>
-            <Switch checked={state.shuffle} onChange={enabled => {
-              shufflePoolRef.current = makeShufflePool(stateRef.current.queue.length, stateRef.current.currentIndex);
-              historyRef.current = [];
-              update({ ...stateRef.current, shuffle: enabled });
+          </div>
+          <List className="player-queue-list" split={false} dataSource={state.queue} locale={{ emptyText: '재생 대기 중인 영상이 없습니다.' }}
+            renderItem={(video, index) => {
+              const isCurrent = state.currentIndex === index;
+              const title = !video.title || video.title === video.id ? `제목 미확인 영상 ${index + 1}` : video.title;
+              return (
+                <List.Item className={`player-queue-item ${isCurrent ? 'is-current' : ''}`}>
+                  <Button type="text" className="player-queue-play"
+                    icon={<PlaybackIcon name="play" />} title={isCurrent ? '처음부터 재생' : '재생'}
+                    aria-label={`${title} ${isCurrent ? '처음부터 재생' : '재생'}`} onClick={() => changeSelection(index)} />
+                  <div className="player-queue-video">
+                    <Text className="player-queue-title" title={title}>{title}</Text>
+                    {isCurrent ? <span className="player-queue-status"><span className="player-queue-status-dot" />{status === 1 ? '재생 중' : '선택됨'}</span> : null}
+                  </div>
+                  <div className="player-queue-item-actions">
+                    <Button type="text" size="small" className="player-queue-action" icon={<PlaybackIcon name="download" />}
+                      title="다운로드" aria-label={`${title} 다운로드`} onClick={() => onDownload?.([video])} />
+                    <Button type="text" size="small" danger className="player-queue-action" icon={<PlaybackIcon name="remove" />}
+                      title="제거" aria-label={`${title} 제거`} onClick={() => remove(index)} />
+                  </div>
+                </List.Item>
+              );
             }} />
-          </Space>
-        </div>
-      </Card>
-      <Card title={`재생목록 (${state.queue.length})`} className="content-card player-queue-card"
-        extra={<Space size={6} wrap>
-          <Button size="small" type="primary" disabled={!hydrated || !state.queue.length} onClick={() => {
-            setSaveName(''); setSaveError(''); setSaveVideos(stateRef.current.queue.map(video => ({...video})));
-          }}>목록 저장</Button>
-          <Button size="small" disabled={!state.queue.length} onClick={() => {
-          update({ ...stateRef.current, queue: [], currentIndex: -1, positionSeconds: 0 });
-          historyRef.current = []; shufflePoolRef.current = [];
-          setReady(false); setPlayerError(''); setStatus(-1);
-        }}>전체 비우기</Button></Space>}>
-        <Text type="secondary" className="player-queue-note">현재 목록을 저장하면 내 플레이리스트에서 다시 재생할 수 있습니다.</Text>
-        <List className="player-queue-list" dataSource={state.queue} locale={{ emptyText: '재생 대기 중인 영상이 없습니다.' }}
-          renderItem={(video, index) => (
-            <List.Item className={`player-queue-item ${state.currentIndex === index ? 'is-current' : ''}`}
-              actions={[
-                <Button key="play" type="link" size="small" onClick={() => changeSelection(index)}>{state.currentIndex === index ? '선택됨' : '재생'}</Button>,
-                <Button key="download" type="text" size="small" onClick={() => onDownload?.([video])}>다운로드</Button>,
-                <Button key="remove" type="text" size="small" danger onClick={() => remove(index)}>제거</Button>,
-              ]}>
-              <List.Item.Meta title={<Space size={6}><Text ellipsis className="player-queue-title">{video.title === video.id ? `영상 ${video.id}` : video.title}</Text>{state.currentIndex === index ? <Tag color="processing">{status === 1 ? '재생 중' : '선택됨'}</Tag> : null}</Space>}
-                description={<Text type="secondary" className="player-id">{video.id}</Text>} />
-            </List.Item>
-          )} />
-      </Card>
+        </Card>
+      </aside>
       <Modal title="현재 재생목록 저장" open={saveVideos !== null} okText="새 목록 저장" cancelText="취소"
         onCancel={() => { if (!savingRef.current) setSaveVideos(null); }}
         onOk={() => void saveQueue()} confirmLoading={saving} closable={!saving} maskClosable={!saving}

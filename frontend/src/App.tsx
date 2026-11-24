@@ -14,8 +14,9 @@ import type { Bootstrap } from './types/app';
 
 const { Header, Sider, Content } = Layout;
 const { Title, Text } = Typography;
-type Section = 'player' | 'playlists' | 'downloads' | 'settings';
+type Section = 'player' | 'now-playing' | 'playlists' | 'downloads' | 'settings';
 const sections: {key:Section,label:string,caption:string}[] = [
+  {key:'now-playing',label:'현재 재생 중',caption:'현재 영상 및 재생목록'},
   {key:'player',label:'플레이어',caption:'YouTube 영상 재생'},
   {key:'playlists',label:'플레이리스트',caption:'로컬 재생목록 관리'},
   {key:'downloads',label:'다운로드',caption:'다운로드 작업 및 이력'},
@@ -42,6 +43,7 @@ export default function App() {
   const systemDark = typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches;
   const isDark = scheme === 'dark' || (scheme === 'system' && systemDark);
   const selection = sections.find(item => item.key === section) ?? sections[0];
+  const isNowPlaying = section === 'now-playing' && !!bootstrap;
 
   const playPlaylist = (playlist: LocalPlaylist, startIndex: number) => {
     setPlaylistRequest(prev => ({ token: (prev?.token ?? 0) + 1, videos: toQueueVideos(playlist), startIndex }));
@@ -54,7 +56,7 @@ export default function App() {
 
   return (
     <ConfigProvider theme={{algorithm:isDark ? theme.darkAlgorithm:theme.defaultAlgorithm,token:{fontSize:14,borderRadius:8,colorPrimary:'#4a72cb'}}}>
-      <Layout className={`app-layout ${isDark ? 'theme-dark' : 'theme-light'}`}>
+      <Layout className={`app-layout ${isDark ? 'theme-dark' : 'theme-light'}${isNowPlaying ? ' is-now-playing' : ''}`}>
         <Sider width={236} className="app-sider" theme={isDark?'dark':'light'}>
           <div className="app-brand"><span className="app-brand-mark">YT</span><span>YouTube Player</span></div>
           <Menu mode="inline" selectedKeys={[section]} items={sections.map(x=>({key:x.key,label:x.label}))}
@@ -85,11 +87,11 @@ export default function App() {
                 concurrentDownloads={bootstrap.settings.concurrentDownloads} />
             ) : null}
           </Content>
+          <div className="app-player-sidebar">
+            {bootstrap ? <PlayerPanel playRequest={playlistRequest} onDownload={prepareDownload}
+              urlTarget={urlTarget} onPlaylistSaved={() => setPlaylistRevision(value => value + 1)} /> : null}
+          </div>
         </Layout>
-        <aside className="app-player-sidebar" aria-label="현재 재생 및 재생목록">
-          {bootstrap ? <PlayerPanel playRequest={playlistRequest} onDownload={prepareDownload}
-            urlTarget={urlTarget} onPlaylistSaved={() => setPlaylistRevision(value => value + 1)} /> : null}
-        </aside>
       </Layout>
     </ConfigProvider>
   );

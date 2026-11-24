@@ -59,6 +59,12 @@ export function buildRequests(items: QueueVideo[], options: {
     format: options.mode === 'video' ? options.format : 'mp3', fragments:options.fragments,
     rateLimitKiB:options.rateLimitKiB, ...(options.profileId ? {profileId:options.profileId} : {}), ...(options.segment ? {segment:options.segment} : {})}));
 }
+// Quick downloads use the same defaults as a fresh download options page.
+export function buildQueueDownloadRequests(videos: QueueVideo[], mode: DownloadMode): DownloadRequest[] {
+  return buildRequests(appendUnique([], videos), {
+    mode, format: 'mp4', fragments: 2, rateLimitKiB: 0,
+  });
+}
 export function formatBytes(value: number): string {
   if (!Number.isFinite(value) || value <= 0) return '0 B';
   const units = ['B','KiB','MiB','GiB','TiB'];
