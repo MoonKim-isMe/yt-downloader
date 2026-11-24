@@ -294,6 +294,17 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
             </div>
           </>
         ) : null}
+      </Card>
+      <Card title={`재생목록 (${state.queue.length})`} className="content-card player-queue-card"
+        extra={<Space size={6} wrap>
+          <Button size="small" type="primary" disabled={!hydrated || !state.queue.length} onClick={() => {
+            setSaveName(''); setSaveError(''); setSaveVideos(stateRef.current.queue.map(video => ({...video})));
+          }}>목록 저장</Button>
+          <Button size="small" disabled={!state.queue.length} onClick={() => {
+          update({ ...stateRef.current, queue: [], currentIndex: -1, positionSeconds: 0 });
+          historyRef.current = []; shufflePoolRef.current = [];
+          setReady(false); setPlayerError(''); setStatus(-1);
+        }}>전체 비우기</Button></Space>}>
         <div className="player-modes">
           <Space wrap align="center">
             <Text>반복 재생</Text>
@@ -307,17 +318,6 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
             }} />
           </Space>
         </div>
-      </Card>
-      <Card title={`재생목록 (${state.queue.length})`} className="content-card player-queue-card"
-        extra={<Space size={6} wrap>
-          <Button size="small" type="primary" disabled={!hydrated || !state.queue.length} onClick={() => {
-            setSaveName(''); setSaveError(''); setSaveVideos(stateRef.current.queue.map(video => ({...video})));
-          }}>목록 저장</Button>
-          <Button size="small" disabled={!state.queue.length} onClick={() => {
-          update({ ...stateRef.current, queue: [], currentIndex: -1, positionSeconds: 0 });
-          historyRef.current = []; shufflePoolRef.current = [];
-          setReady(false); setPlayerError(''); setStatus(-1);
-        }}>전체 비우기</Button></Space>}>
         <Text type="secondary" className="player-queue-note">현재 목록을 저장하면 내 플레이리스트에서 다시 재생할 수 있습니다.</Text>
         <List className="player-queue-list" dataSource={state.queue} locale={{ emptyText: '재생 대기 중인 영상이 없습니다.' }}
           renderItem={(video, index) => (

@@ -132,7 +132,7 @@ body { font-family: 'Segoe UI', 'Malgun Gothic', sans-serif; }
 .app-player-sidebar .player-controls { gap:8px; }
 .app-player-sidebar .player-volume { min-width:125px; flex:1; }
 .app-player-sidebar .player-volume .ant-slider { min-width:65px; }
-.app-player-sidebar .player-modes { margin-top:12px; padding-top:10px; }
+.app-player-sidebar .player-queue-card .player-modes { margin:0 0 12px; padding:0 0 12px; border-top:0; border-bottom:1px solid rgba(130,140,160,.2); }
 .app-player-sidebar .player-queue-card { display:flex; flex-direction:column; flex:1; min-height:150px; }
 .app-player-sidebar .player-queue-card .ant-card-body { min-height:0; display:flex; flex-direction:column; flex:1; }
 .player-queue-list { max-height:clamp(120px, 34vh, 500px); overflow-y:auto; }
