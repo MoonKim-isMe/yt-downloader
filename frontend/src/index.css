@@ -140,8 +140,13 @@ body { font-family: 'Segoe UI', 'Malgun Gothic', sans-serif; }
 .app-player-sidebar .player-video-shell { min-height:200px; }
 .app-player-sidebar .player-video-details { flex-direction:column; align-items:flex-start; gap:6px; margin-top:10px; }
 .app-player-sidebar .player-video-title { white-space:normal; overflow-wrap:anywhere; max-width:100%; }
-.app-player-sidebar .player-controls { gap:8px; }
-.app-player-sidebar .player-volume { min-width:125px; flex:1; }
+.app-layout:not(.is-now-playing) .player-current-region .player-card > .ant-card-head { display:none; }
+.app-player-sidebar .player-controls { gap:10px; }
+.player-transport { flex-shrink:0; }
+.player-control-icon { display:block; flex-shrink:0; }
+.player-transport .ant-btn { width:36px; height:36px; padding:0; display:inline-flex; align-items:center; justify-content:center; }
+.player-volume-icon { display:inline-flex; align-items:center; flex-shrink:0; }
+.app-player-sidebar .player-volume { min-width:100px; flex:1; gap:8px; }
 .app-player-sidebar .player-volume .ant-slider { min-width:65px; }
 .app-player-sidebar .player-queue-card { display:flex; flex-direction:column; flex:1; min-height:150px; }
 .app-player-sidebar .player-queue-card .ant-card-body { min-height:0; display:flex; flex-direction:column; flex:1; }

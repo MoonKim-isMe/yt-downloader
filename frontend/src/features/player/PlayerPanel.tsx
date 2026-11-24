@@ -11,6 +11,25 @@ import type { FrameHandle } from './YouTubeFrame';
 import type { PlaylistPlayRequest } from '../playlists/playlistModel';
 
 const { Text } = Typography;
+
+type PlaybackIconName = 'previous' | 'play' | 'pause' | 'next' | 'volume' | 'muted';
+
+function PlaybackIcon({ name }: { name: PlaybackIconName }) {
+  return (
+    <svg className="player-control-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="currentColor">
+      {name === 'previous' && <path d="M5 5h2v14H5zM19 5v14L8 12z" />}
+      {name === 'play' && <path d="M8 4v16l13-8z" />}
+      {name === 'pause' && <path d="M7 5h4v14H7zM14 5h4v14h-4z" />}
+      {name === 'next' && <path d="M17 5h2v14h-2zM5 5v14l11-7z" />}
+      {(name === 'volume' || name === 'muted') && <>
+        <path d="M3 9h4l5-4v14l-5-4H3z" />
+        {name === 'volume'
+          ? <path d="M15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+          : <path d="m16 9 5 6m0-6-5 6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />}
+      </>}
+    </svg>
+  );
+}
 const REPEAT_OPTIONS: { label: string; value: RepeatMode }[] = [
   { label: '반복 없음', value: 'off' },
   { label: '한 곡 반복', value: 'one' },
@@ -284,14 +303,17 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
                 <Text type="secondary">{formatSeconds(duration)}</Text>
               </div>
               <div className="player-controls">
-                <Space wrap>
-                  <Button onClick={handlePrevious} disabled={!ready}>이전</Button>
-                  <Button type="primary" disabled={!ready} onClick={() => status === 1 ? playerRef.current?.pause() : playerRef.current?.play()}>
-                    {status === 1 ? '일시정지' : '재생'}
-                  </Button>
-                  <Button onClick={() => handleNext(false)} disabled={!ready}>다음</Button>
+                <Space size={6} className="player-transport">
+                  <Button icon={<PlaybackIcon name="previous" />} title="이전" aria-label="이전 영상" onClick={handlePrevious} disabled={!ready} />
+                  <Button type="primary" icon={<PlaybackIcon name={status === 1 ? 'pause' : 'play'} />}
+                    title={status === 1 ? '일시정지' : '재생'} aria-label={status === 1 ? '일시정지' : '재생'}
+                    disabled={!ready} onClick={() => status === 1 ? playerRef.current?.pause() : playerRef.current?.play()} />
+                  <Button icon={<PlaybackIcon name="next" />} title="다음" aria-label="다음 영상" onClick={() => handleNext(false)} disabled={!ready} />
                 </Space>
-                <div className="player-volume"><Text type="secondary">볼륨</Text><Slider min={0} max={100} value={state.volume} onChange={handleVolume} aria-label="볼륨" /></div>
+                <div className="player-volume">
+                  <span className="player-volume-icon" title={`볼륨 ${state.volume}%`}><PlaybackIcon name={state.volume === 0 ? 'muted' : 'volume'} /></span>
+                  <Slider min={0} max={100} value={state.volume} onChange={handleVolume} aria-label="볼륨" />
+                </div>
               </div>
             </>
           ) : null}
