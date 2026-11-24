@@ -1,4 +1,4 @@
-import { Alert, Button, Card, Empty, Input, List, Modal, Select, Slider, Space, Switch, Tag, Typography, message } from 'antd';
+import { Alert, Button, Card, Empty, Input, List, Modal, Select, Slider, Space, Switch, Typography, message } from 'antd';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -12,7 +12,7 @@ import type { PlaylistPlayRequest } from '../playlists/playlistModel';
 
 const { Text } = Typography;
 
-type PlaybackIconName = 'previous' | 'play' | 'pause' | 'next' | 'volume' | 'muted';
+type PlaybackIconName = 'previous' | 'play' | 'pause' | 'next' | 'volume' | 'muted' | 'download' | 'remove';
 
 function PlaybackIcon({ name }: { name: PlaybackIconName }) {
   return (
@@ -21,6 +21,8 @@ function PlaybackIcon({ name }: { name: PlaybackIconName }) {
       {name === 'play' && <path d="M8 4v16l13-8z" />}
       {name === 'pause' && <path d="M7 5h4v14H7zM14 5h4v14h-4z" />}
       {name === 'next' && <path d="M17 5h2v14h-2zM5 5v14l11-7z" />}
+      {name === 'download' && <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />}
+      {name === 'remove' && <path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />}
       {(name === 'volume' || name === 'muted') && <>
         <path d="M3 9h4l5-4v14l-5-4H3z" />
         {name === 'volume'
@@ -320,40 +322,53 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
         </Card>
       </section>
       <aside className="player-queue-region" aria-label="재생목록">
-        <Card title={`재생목록 (${state.queue.length})`} className="content-card player-queue-card"
-          extra={<Space size={6} wrap>
-            <Button size="small" type="primary" disabled={!hydrated || !state.queue.length} onClick={() => {
+        <Card title={<div className="player-queue-heading">재생목록 <span className="player-queue-count">{state.queue.length}</span></div>} className="content-card player-queue-card"
+          extra={<Space size={4} wrap className="player-queue-header-actions">
+            <Button size="small" type="text" className="player-queue-save" disabled={!hydrated || !state.queue.length} onClick={() => {
               setSaveName(''); setSaveError(''); setSaveVideos(stateRef.current.queue.map(video => ({...video})));
             }}>목록 저장</Button>
-            <Button size="small" disabled={!state.queue.length} onClick={() => {
+            <Button size="small" type="text" className="player-queue-clear" disabled={!state.queue.length} onClick={() => {
             update({ ...stateRef.current, queue: [], currentIndex: -1, positionSeconds: 0 });
             historyRef.current = []; shufflePoolRef.current = [];
             setReady(false); setPlayerError(''); setStatus(-1);
           }}>전체 비우기</Button></Space>}>
           <div className="player-modes" role="group" aria-label="재생목록 재생 설정">
-            <Space wrap align="center">
-              <Text>반복 재생</Text>
-              <Select<RepeatMode> aria-label="반복 재생" value={state.repeatMode} options={REPEAT_OPTIONS} style={{ width: 135 }}
+            <div className="player-repeat-control">
+              <Text type="secondary">반복 재생</Text>
+              <Select<RepeatMode> aria-label="반복 재생" size="small" value={state.repeatMode} options={REPEAT_OPTIONS}
                 onChange={value => update({ ...stateRef.current, repeatMode: value })} />
-              <Text>셔플</Text>
-              <Switch aria-label="셔플" checked={state.shuffle} onChange={enabled => {
+            </div>
+            <div className="player-shuffle-control">
+              <Text type="secondary">셔플</Text>
+              <Switch size="small" aria-label="셔플" checked={state.shuffle} onChange={enabled => {
                 shufflePoolRef.current = makeShufflePool(stateRef.current.queue.length, stateRef.current.currentIndex);
                 historyRef.current = [];
                 update({ ...stateRef.current, shuffle: enabled });
               }} />
-            </Space>
+            </div>
           </div>
           <List className="player-queue-list" split={false} dataSource={state.queue} locale={{ emptyText: '재생 대기 중인 영상이 없습니다.' }}
-            renderItem={(video, index) => (
-              <List.Item className={`player-queue-item ${state.currentIndex === index ? 'is-current' : ''}`}
-                actions={[
-                  <Button key="play" type="link" size="small" onClick={() => changeSelection(index)}>{state.currentIndex === index ? '선택됨' : '재생'}</Button>,
-                  <Button key="download" type="text" size="small" onClick={() => onDownload?.([video])}>다운로드</Button>,
-                  <Button key="remove" type="text" size="small" danger onClick={() => remove(index)}>제거</Button>,
-                ]}>
-                <List.Item.Meta title={<Space size={6}><Text ellipsis className="player-queue-title">{!video.title || video.title === video.id ? `제목 미확인 영상 ${index + 1}` : video.title}</Text>{state.currentIndex === index ? <Tag color="processing">{status === 1 ? '재생 중' : '선택됨'}</Tag> : null}</Space>} />
-              </List.Item>
-            )} />
+            renderItem={(video, index) => {
+              const isCurrent = state.currentIndex === index;
+              const title = !video.title || video.title === video.id ? `제목 미확인 영상 ${index + 1}` : video.title;
+              return (
+                <List.Item className={`player-queue-item ${isCurrent ? 'is-current' : ''}`}>
+                  <Button type="text" className="player-queue-play"
+                    icon={<PlaybackIcon name="play" />} title={isCurrent ? '처음부터 재생' : '재생'}
+                    aria-label={`${title} ${isCurrent ? '처음부터 재생' : '재생'}`} onClick={() => changeSelection(index)} />
+                  <div className="player-queue-video">
+                    <Text className="player-queue-title" title={title}>{title}</Text>
+                    {isCurrent ? <span className="player-queue-status"><span className="player-queue-status-dot" />{status === 1 ? '재생 중' : '선택됨'}</span> : null}
+                  </div>
+                  <div className="player-queue-item-actions">
+                    <Button type="text" size="small" className="player-queue-action" icon={<PlaybackIcon name="download" />}
+                      title="다운로드" aria-label={`${title} 다운로드`} onClick={() => onDownload?.([video])} />
+                    <Button type="text" size="small" danger className="player-queue-action" icon={<PlaybackIcon name="remove" />}
+                      title="제거" aria-label={`${title} 제거`} onClick={() => remove(index)} />
+                  </div>
+                </List.Item>
+              );
+            }} />
         </Card>
       </aside>
       <Modal title="현재 재생목록 저장" open={saveVideos !== null} okText="새 목록 저장" cancelText="취소"
