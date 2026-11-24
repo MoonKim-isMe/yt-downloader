@@ -141,7 +141,7 @@ func Open(path string) (*Database, error) {
         conn.Close()
         return nil, err
     }
-	return &Database{db: conn, path: path}
+	return &Database{db: conn, path: path}, nil
 }
 
 func (d *Database) Path() string { return d.path }
