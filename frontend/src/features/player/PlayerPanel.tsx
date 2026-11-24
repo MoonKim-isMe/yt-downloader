@@ -1,14 +1,16 @@
-import { Alert, Button, Card, Empty, Input, List, Modal, Select, Slider, Space, Switch, Typography, message } from 'antd';
+import { Alert, Button, Card, Dropdown, Empty, Input, List, Modal, Select, Slider, Space, Switch, Typography, message } from 'antd';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-import { createPlaylistFromQueue, getPlaybackState, savePlaybackState } from '../../lib/backend';
+import { createPlaylistFromQueue, enqueueDownloads, getPlaybackState, savePlaybackState } from '../../lib/backend';
 import { appendToQueue, canonicalVideoUrl, defaultPlaybackState, formatSeconds, makeShufflePool,
   nextQueueIndex, parseYouTubeVideoUrl, removeFromQueue } from './playerModel';
 import type { PlaybackState, QueueVideo, RepeatMode } from './playerModel';
 import YouTubeFrame from './YouTubeFrame';
 import type { FrameHandle } from './YouTubeFrame';
 import type { PlaylistPlayRequest } from '../playlists/playlistModel';
+import { buildQueueDownloadRequests } from '../downloads/downloadModel';
+import type { DownloadMode } from '../downloads/downloadModel';
 
 const { Text } = Typography;
 
@@ -48,6 +50,9 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
   const [saveError, setSaveError] = useState('');
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
+  const [batchDownloading, setBatchDownloading] = useState(false);
+  const [batchDownloadError, setBatchDownloadError] = useState('');
+  const batchDownloadingRef = useRef(false);
   const [playerError, setPlayerError] = useState('');
   const [storageError, setStorageError] = useState('');
   const [status, setStatus] = useState(-1);
@@ -268,6 +273,23 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
     }
   };
 
+  const downloadQueue = async (mode: DownloadMode) => {
+    if (!hydratedRef.current || batchDownloadingRef.current || !stateRef.current.queue.length) return;
+    batchDownloadingRef.current = true;
+    setBatchDownloading(true);
+    setBatchDownloadError('');
+    try {
+      const requests = buildQueueDownloadRequests(stateRef.current.queue, mode);
+      const tasks = await enqueueDownloads(requests);
+      message.success(`${mode === 'video' ? 'VOD' : 'MP3'} 다운로드 ${tasks.length}개를 등록했습니다. 다운로드 메뉴에서 확인할 수 있습니다.`);
+    } catch (error) {
+      setBatchDownloadError(error instanceof Error ? error.message : String(error));
+    } finally {
+      batchDownloadingRef.current = false;
+      setBatchDownloading(false);
+    }
+  };
+
   const current = state.queue[state.currentIndex];
   return (
     <div className="player-layout">
@@ -332,6 +354,27 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
             historyRef.current = []; shufflePoolRef.current = [];
             setReady(false); setPlayerError(''); setStatus(-1);
           }}>전체 비우기</Button></Space>}>
+          <div className="player-queue-batch">
+            <Dropdown trigger={['click']} disabled={!hydrated || !state.queue.length || batchDownloading}
+              menu={{
+                items: [
+                  { key: 'video', label: 'VOD 다운로드 (MP4)' },
+                  { key: 'mp3', label: 'MP3 다운로드' },
+                ],
+                onClick: ({key}) => { if (key === 'video' || key === 'mp3') void downloadQueue(key); },
+              }}>
+              <Button block size="small" className="player-queue-download-all"
+                icon={<PlaybackIcon name="download" />} loading={batchDownloading}
+                disabled={!hydrated || !state.queue.length || batchDownloading} aria-label="전체 다운로드 형식 선택"
+                title="전체 영상 다운로드 형식 선택">
+                전체 다운로드
+                <svg className="player-queue-dropdown-arrow" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false">
+                  <path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </Button>
+            </Dropdown>
+            {batchDownloadError ? <Alert type="error" showIcon closable message={batchDownloadError} onClose={() => setBatchDownloadError('')} /> : null}
+          </div>
           <div className="player-modes" role="group" aria-label="재생목록 재생 설정">
             <div className="player-repeat-control">
               <Text type="secondary">반복 재생</Text>

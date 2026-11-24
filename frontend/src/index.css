@@ -66,6 +66,11 @@ body { font-family: 'Segoe UI', 'Malgun Gothic', sans-serif; }
 .player-queue-header-actions .ant-btn { font-size:13px; padding-inline:7px; }
 .player-queue-header-actions .player-queue-save:not(:disabled) { color:var(--queue-accent); font-weight:600; }
 .player-queue-header-actions .player-queue-clear:not(:disabled) { color:var(--queue-muted); }
+.player-queue-batch { display:flex; flex-direction:column; gap:8px; margin-bottom:10px; flex-shrink:0; }
+.player-queue-download-all.ant-btn { display:flex; align-items:center; justify-content:center; gap:6px; height:30px; font-size:13px; }
+.player-queue-download-all.ant-btn:not(:disabled) { color:var(--queue-accent); }
+.player-queue-download-all .player-control-icon { width:16px; height:16px; }
+.player-queue-dropdown-arrow { flex-shrink:0; }
 .player-modes {
   display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap;
   gap:8px 12px; margin:0 0 12px; padding:8px 10px;
