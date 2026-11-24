@@ -16,8 +16,8 @@ const { Header, Sider, Content } = Layout;
 const { Title, Text } = Typography;
 type Section = 'player' | 'now-playing' | 'playlists' | 'downloads' | 'settings';
 const sections: {key:Section,label:string,caption:string}[] = [
-  {key:'player',label:'플레이어',caption:'YouTube 영상 재생'},
   {key:'now-playing',label:'현재 재생 중',caption:'현재 영상 및 재생목록'},
+  {key:'player',label:'플레이어',caption:'YouTube 영상 재생'},
   {key:'playlists',label:'플레이리스트',caption:'로컬 재생목록 관리'},
   {key:'downloads',label:'다운로드',caption:'다운로드 작업 및 이력'},
   {key:'settings',label:'설정',caption:'앱 및 도구 관리'},
@@ -87,11 +87,11 @@ export default function App() {
                 concurrentDownloads={bootstrap.settings.concurrentDownloads} />
             ) : null}
           </Content>
+          <div className="app-player-sidebar">
+            {bootstrap ? <PlayerPanel playRequest={playlistRequest} onDownload={prepareDownload}
+              urlTarget={urlTarget} onPlaylistSaved={() => setPlaylistRevision(value => value + 1)} /> : null}
+          </div>
         </Layout>
-        <div className="app-player-sidebar">
-          {bootstrap ? <PlayerPanel playRequest={playlistRequest} onDownload={prepareDownload}
-            urlTarget={urlTarget} onPlaylistSaved={() => setPlaylistRevision(value => value + 1)} /> : null}
-        </div>
       </Layout>
     </ConfigProvider>
   );

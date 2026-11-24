@@ -280,7 +280,7 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
         {inputError ? <Alert className="player-alert" showIcon type="warning" message={inputError} /> : null}
       </>, urlTarget) : null}
       <section className="player-current-region" aria-label="현재 재생 중">
-        <Card className="content-card player-card" title="현재 재생 중">
+        <Card className="content-card player-card">
           {storageError ? <Alert className="player-alert" showIcon type="error" message="재생 상태 저장소 오류" description={storageError} /> : null}
           {playerError ? <Alert className="player-alert" showIcon type="error" message="영상 재생에 실패했습니다" description={playerError} /> : null}
           {!hydrated ? <div className="player-empty"><Text type="secondary">마지막 재생 상태를 불러오는 중입니다.</Text></div> : null}
