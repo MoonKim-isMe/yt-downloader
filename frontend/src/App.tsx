@@ -97,9 +97,9 @@ export default function App() {
 
   const windowActions = (
     <div className="player-window-actions">
-      <Button size="small" type={alwaysOnTop ? 'primary' : 'default'} disabled={windowBusy}
-        aria-pressed={alwaysOnTop} title="다른 창보다 항상 위에 표시" onClick={() => void togglePinned()}
-        icon={<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m16 3 5 5-3 2-2 5-3 3-7-7 3-3 5-2 2-3ZM9 15l-6 6" /></svg>}>항상 위</Button>
+      <Button size="small" className="player-pin-button" type={alwaysOnTop ? 'primary' : 'default'} disabled={windowBusy}
+        aria-pressed={alwaysOnTop} aria-label="항상 위" title={alwaysOnTop ? '항상 위 해제' : '항상 위 설정'} onClick={() => void togglePinned()}
+        icon={<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m16 3 5 5-3 2-2 5-3 3-7-7 3-3 5-2 2-3ZM9 15l-6 6" /></svg>} />
       <Button size="small" disabled={windowBusy} aria-pressed={miniPlayer}
         onClick={() => void changeMiniPlayer(!miniPlayer)}
         icon={<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><rect x="12" y="11" width="6" height="6" rx="1"/></svg>}>

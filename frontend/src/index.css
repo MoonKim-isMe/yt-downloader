@@ -324,6 +324,7 @@ body { font-family: 'Segoe UI', 'Malgun Gothic', sans-serif; }
 .player-window-actions { display:flex; align-items:center; gap:6px; flex-shrink:0; }
 .player-window-actions .ant-btn { display:inline-flex; align-items:center; gap:4px; height:28px; font-size:13px; box-shadow:none; }
 .player-window-actions svg { display:block; }
+.player-window-actions .player-pin-button.ant-btn { width:28px; min-width:28px; padding:0; justify-content:center; flex-shrink:0; }
 .player-window-error { margin-bottom:10px; }
 .app-layout.is-now-playing .app-header { justify-content:space-between; gap:8px; }
 .app-layout.is-now-playing .player-sidebar-header { display:none; }
