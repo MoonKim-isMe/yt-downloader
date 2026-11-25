@@ -13,12 +13,12 @@ import { comparePlaylistSource, reorderItemIds } from './playlistModel';
 
 const { Text, Title } = Typography;
 
-type Props = { revision?: number; onPlay: (playlist: LocalPlaylist, index: number) => void; onDownload?: (videos: QueueVideo[]) => void };
+type Props = { revision?: number; onChanged?: () => void; onPlay: (playlist: LocalPlaylist, index: number) => void; onDownload?: (videos: QueueVideo[]) => void };
 type EditorMode = 'rename' | null;
 
 function errorText(error: unknown) { return error instanceof Error ? error.message : String(error); }
 
-export default function PlaylistPanel({ onPlay, onDownload, revision = 0 }: Props) {
+export default function PlaylistPanel({ onPlay, onDownload, revision = 0, onChanged }: Props) {
   const [lists, setLists] = useState<LocalPlaylist[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
@@ -68,6 +68,7 @@ export default function PlaylistPanel({ onPlay, onDownload, revision = 0 }: Prop
     setBusy(true); setError('');
     try {
       await operation();
+      onChanged?.();
       if (successMessage) message.success(successMessage);
     } catch (reason) { setError(errorText(reason)); }
     finally { setBusy(false); }

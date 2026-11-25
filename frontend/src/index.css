@@ -317,3 +317,9 @@ body { font-family: 'Segoe UI', 'Malgun Gothic', sans-serif; }
 @media (max-width:1200px) {
   .app-layout.is-now-playing .player-current-region .ant-card-body { padding:14px; }
 }
+
+/* The active local playlist is the save target, independent of sidebar selection. */
+.player-queue-source { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0 2px 9px; min-width:0; }
+.player-queue-source > .ant-typography:first-child { min-width:0; flex:1; font-size:13px; }
+.player-queue-unsaved { flex-shrink:0; font-size:12px; }
+.player-queue-header-actions .player-queue-save-as:not(:disabled) { color:var(--queue-accent); }

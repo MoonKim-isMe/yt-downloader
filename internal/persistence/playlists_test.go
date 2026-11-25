@@ -155,3 +155,30 @@ func TestCreatePlaylistFromQueue(t *testing.T) {
 		t.Fatalf("restore queue: %+v %v", lists, err)
 	}
 }
+
+func TestUpdatePlaylistFromQueue(t *testing.T) {
+	db, err := Open(":memory:")
+	if err != nil { t.Fatal(err) }
+	defer db.Close()
+	a := playlist.Video{ID: "dQw4w9WgXcQ", Title: "A"}
+	b := playlist.Video{ID: "M7lc1UVf-VE", Title: "B"}
+	c := playlist.Video{ID: "AAAAAAAAAAA", Title: "C"}
+	d := playlist.Video{ID: "BBBBBBBBBBB", Title: "D"}
+	original, err := db.ImportPlaylist(playlist.Preview{Name: "Original", SourceID: "PL1234567890123", SourceURL: "https://www.youtube.com/playlist?list=PL1234567890123", Videos: []playlist.Video{a,b,c}})
+	if err != nil { t.Fatal(err) }
+	updated, err := db.UpdatePlaylistFromQueue(original.ID, []playlist.Video{c,a,d,c})
+	if err != nil { t.Fatal(err) }
+	if updated.ID != original.ID || updated.Name != original.Name || updated.SourceID != original.SourceID || updated.SourceURL != original.SourceURL || updated.CreatedAt != original.CreatedAt || len(updated.Items)!=3 ||
+		updated.Items[0].ID != original.Items[2].ID || updated.Items[1].ID != original.Items[0].ID || updated.Items[2].VideoID != d.ID {
+		t.Fatalf("unexpected update: %+v", updated)
+	}
+	if _,err = db.UpdatePlaylistFromQueue(original.ID, []playlist.Video{a,{ID:"bad"}}); err == nil { t.Fatal("invalid item accepted") }
+	copyList,err := db.CreatePlaylistFromQueue("Copy", []playlist.Video{c,a,d})
+	if err != nil { t.Fatal(err) }
+	if _,err = db.UpdatePlaylistFromQueue(copyList.ID, []playlist.Video{a}); err != nil { t.Fatal(err) }
+	reloaded,err := db.getPlaylist(original.ID)
+	if err != nil || len(reloaded.Items)!=3 || reloaded.Items[0].VideoID!=c.ID { t.Fatalf("original modified: %+v %v", reloaded,err) }
+	if _,err = db.UpdatePlaylistFromQueue(99999, []playlist.Video{a}); err == nil { t.Fatal("missing list accepted") }
+	empty,err := db.UpdatePlaylistFromQueue(copyList.ID, nil)
+	if err != nil || len(empty.Items)!=0 { t.Fatalf("empty update: %+v %v", empty,err) }
+}

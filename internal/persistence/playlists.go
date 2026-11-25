@@ -103,6 +103,87 @@ func (d *Database) CreatePlaylistFromQueue(name string, videos []playlist.Video)
 	return d.createPlaylist(cleanName, "", "", clean)
 }
 
+// UpdatePlaylistFromQueue atomically applies the complete ordered queue to a
+// saved list. The list name, source metadata and retained item IDs stay intact.
+func (d *Database) UpdatePlaylistFromQueue(id int64, videos []playlist.Video) (playlist.List, error) {
+	if len(videos) > playlist.MaxVideos {
+		return playlist.List{}, fmt.Errorf("저장할 영상은 최대 %d개입니다", playlist.MaxVideos)
+	}
+	clean := make([]playlist.Video, 0, len(videos))
+	seen := make(map[string]bool, len(videos))
+	for _, video := range videos {
+		value, err := playlist.NormalizeVideo(video)
+		if err != nil {
+			return playlist.List{}, err
+		}
+		if !seen[value.ID] {
+			seen[value.ID] = true
+			clean = append(clean, value)
+		}
+	}
+	tx, err := d.db.Begin()
+	if err != nil {
+		return playlist.List{}, err
+	}
+	defer tx.Rollback()
+	var result playlist.List
+	err = tx.QueryRow(`SELECT id,name,source_id,source_url,created_at,updated_at FROM playlists WHERE id=?`, id).
+		Scan(&result.ID, &result.Name, &result.SourceID, &result.SourceURL, &result.CreatedAt, &result.UpdatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return playlist.List{}, fmt.Errorf("재생목록을 찾을 수 없습니다. 새 목록으로 저장해 주세요")
+	}
+	if err != nil {
+		return playlist.List{}, err
+	}
+	rows, err := tx.Query(`SELECT video_id FROM playlist_items WHERE playlist_id=?`, id)
+	if err != nil {
+		return playlist.List{}, err
+	}
+	var removed []string
+	for rows.Next() {
+		var videoID string
+		if err = rows.Scan(&videoID); err != nil {
+			rows.Close()
+			return playlist.List{}, err
+		}
+		if !seen[videoID] {
+			removed = append(removed, videoID)
+		}
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return playlist.List{}, err
+	}
+	for _, videoID := range removed {
+		if _, err = tx.Exec(`DELETE FROM playlist_items WHERE playlist_id=? AND video_id=?`, id, videoID); err != nil {
+			return playlist.List{}, err
+		}
+	}
+	now := time.Now().UTC().Format(time.RFC3339Nano)
+	result.Items = make([]playlist.Item, 0, len(clean))
+	for pos, video := range clean {
+		if _, err = tx.Exec(`INSERT INTO playlist_items(playlist_id,video_id,title,position,added_at) VALUES(?,?,?,?,?)
+			ON CONFLICT(playlist_id,video_id) DO UPDATE SET title=excluded.title, position=excluded.position`, id, video.ID, video.Title, pos, now); err != nil {
+			return playlist.List{}, err
+		}
+		var item playlist.Item
+		if err = tx.QueryRow(`SELECT id,video_id,title,position FROM playlist_items WHERE playlist_id=? AND video_id=?`, id, video.ID).
+			Scan(&item.ID, &item.VideoID, &item.Title, &item.Position); err != nil {
+			return playlist.List{}, err
+		}
+		result.Items = append(result.Items, item)
+	}
+	if _, err = tx.Exec(`UPDATE playlists SET updated_at=? WHERE id=?`, now, id); err != nil {
+		return playlist.List{}, err
+	}
+	result.UpdatedAt = now
+	if err = tx.Commit(); err != nil {
+		return playlist.List{}, err
+	}
+	return result, nil
+}
+
 func (d *Database) ImportPlaylist(input playlist.Preview) (playlist.List, error) {
 	safe, err := playlist.NormalizePreview(input)
 	if err != nil {

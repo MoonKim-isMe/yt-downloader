@@ -234,6 +234,15 @@ func (a *App) CreatePlaylistFromQueue(name string, videos []playlist.Video) (pla
 	return a.db.CreatePlaylistFromQueue(name, videos)
 }
 
+func (a *App) UpdatePlaylistFromQueue(id int64, videos []playlist.Video) (playlist.List, error) {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	if a.db == nil {
+		return playlist.List{}, fmt.Errorf("로컬 데이터베이스에 연결되지 않았습니다")
+	}
+	return a.db.UpdatePlaylistFromQueue(id, videos)
+}
+
 func (a *App) RenamePlaylist(id int64, name string) (playlist.List, error) {
 	a.mu.RLock()
 	defer a.mu.RUnlock()
