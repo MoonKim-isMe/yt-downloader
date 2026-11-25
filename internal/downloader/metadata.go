@@ -13,14 +13,15 @@ import (
 
 // ApplyMP3Metadata uses stream copy, preserving the MP3 audio without re-encoding.
 // It also preserves the original until a validated replacement exists.
-func ApplyMP3Metadata(ctx context.Context, ffmpeg, path, title, date string) error {
+func ApplyMP3Metadata(ctx context.Context, ffmpeg, path, title, album, date string) error {
 	title = strings.TrimSpace(title)
+	album = strings.TrimSpace(album)
 	date = strings.TrimSpace(date)
-	if title == "" && date == "" {
-		return nil
+	if len([]rune(title)) > 200 {
+		return errors.New("영상 제목이 너무 깁니다")
 	}
-	if title != "" && len([]rune(title)) > 200 {
-		return errors.New("앨범 제목이 너무 깁니다")
+	if len([]rune(album)) > 200 || strings.ContainsRune(album, '\x00') {
+		return errors.New("재생목록 이름이 올바르지 않습니다")
 	}
 	if date != "" {
 		m := datePattern.FindStringSubmatch(date)
@@ -42,8 +43,10 @@ func ApplyMP3Metadata(ctx context.Context, ffmpeg, path, title, date string) err
 	defer os.Remove(tempPath)
 	args := []string{"-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-i", path, "-map", "0", "-c", "copy", "-map_metadata", "0"}
 	if title != "" {
-		args = append(args, "-metadata", "album="+title)
+		args = append(args, "-metadata", "title="+title)
 	}
+	// An unlinked video must not inherit an unrelated album tag.
+	args = append(args, "-metadata", "album="+album)
 	if date != "" {
 		args = append(args, "-metadata", "date="+date)
 	}

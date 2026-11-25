@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { appendUnique, buildQueueDownloadRequests, buildRequests, formatBytes, parseSegment, parseTimestamp } from '../src/features/downloads/downloadModel.ts';
+import { appendUnique, buildQueueDownloadRequests, buildRequests, formatBytes, parseSegment, parseTimestamp, withPlaylistName } from '../src/features/downloads/downloadModel.ts';
 const first = {id:'dQw4w9WgXcQ',title:'Sample'};
 const second = {id:'M7lc1UVf-VE',title:'Video 2'};
 
@@ -40,4 +40,17 @@ test('quick queue download preserves order and uses the requested format', () =>
   }
   assert.throws(() => buildQueueDownloadRequests([], 'video'));
   assert.throws(() => buildQueueDownloadRequests([{id:'invalid',title:'Invalid'}], 'mp3'));
+});
+
+test('MP3 requests retain per-video playlist names including quick and segment downloads', () => {
+  const named = withPlaylistName([first], '  재생목록 A  ');
+  const other = withPlaylistName([second], '재생목록 B');
+  const options = {mode:'mp3',format:'mp4',fragments:2,rateLimitKiB:0};
+  assert.deepEqual(buildRequests([...named,...other],options).map(r=>r.playlistName),['재생목록 A','재생목록 B']);
+  assert.equal(buildQueueDownloadRequests(named,'mp3')[0].playlistName,'재생목록 A');
+  assert.equal(buildRequests(named,{...options,segment:{startSeconds:0,endSeconds:30}})[0].playlistName,'재생목록 A');
+  assert.equal(buildRequests([first],options)[0].playlistName,undefined);
+  assert.equal(buildQueueDownloadRequests(named,'video')[0].playlistName,undefined);
+  assert.equal(appendUnique([first],named)[0].playlistName,'재생목록 A');
+  assert.equal(appendUnique(named,withPlaylistName([first],'다른 목록'))[0].playlistName,'재생목록 A');
 });

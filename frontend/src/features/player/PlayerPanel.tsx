@@ -10,8 +10,8 @@ import YouTubeFrame from './YouTubeFrame';
 import type { FrameHandle } from './YouTubeFrame';
 import { toQueueVideos } from '../playlists/playlistModel';
 import type { LocalPlaylist, PlaylistPlayRequest } from '../playlists/playlistModel';
-import { buildQueueDownloadRequests } from '../downloads/downloadModel';
-import type { DownloadMode } from '../downloads/downloadModel';
+import { buildQueueDownloadRequests, withPlaylistName } from '../downloads/downloadModel';
+import type { DownloadMode, DownloadVideo } from '../downloads/downloadModel';
 
 const { Text } = Typography;
 
@@ -41,7 +41,7 @@ const REPEAT_OPTIONS: { label: string; value: RepeatMode }[] = [
   { label: '전체 반복', value: 'all' },
 ];
 
-export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlaylistSaved, playlistRevision = 0 }: { playRequest?: PlaylistPlayRequest | null; onDownload?: (videos: QueueVideo[]) => void; urlTarget: HTMLDivElement | null; onPlaylistSaved: () => void; playlistRevision?: number }) {
+export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlaylistSaved, playlistRevision = 0 }: { playRequest?: PlaylistPlayRequest | null; onDownload?: (videos: DownloadVideo[]) => void; urlTarget: HTMLDivElement | null; onPlaylistSaved: () => void; playlistRevision?: number }) {
   const [state, setState] = useState<PlaybackState>(defaultPlaybackState);
   const [hydrated, setHydrated] = useState(false);
   const [url, setUrl] = useState('');
@@ -360,13 +360,27 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
     }
   };
 
+  // Resolve the actual linked list, not the currently selected list in the sidebar.
+  const resolveDownloadVideos = async (videos: QueueVideo[], playlistId?: number) => {
+    const name = playlistId ? (await listPlaylists()).find(list => list.id === playlistId)?.name : undefined;
+    return withPlaylistName(videos, name);
+  };
+  const downloadVideo = async (video: QueueVideo) => {
+    try {
+      onDownload?.(await resolveDownloadVideos([video], stateRef.current.sourcePlaylistId));
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : String(error));
+    }
+  };
   const downloadQueue = async (mode: DownloadMode) => {
     if (!hydratedRef.current || batchDownloadingRef.current || !stateRef.current.queue.length) return;
     batchDownloadingRef.current = true;
     setBatchDownloading(true);
     setBatchDownloadError('');
     try {
-      const requests = buildQueueDownloadRequests(stateRef.current.queue, mode);
+      const { queue, sourcePlaylistId } = stateRef.current;
+      const videos = mode === 'mp3' ? await resolveDownloadVideos(queue, sourcePlaylistId) : queue;
+      const requests = buildQueueDownloadRequests(videos, mode);
       const tasks = await enqueueDownloads(requests);
       message.success(`${mode === 'video' ? 'VOD' : 'MP3'} 다운로드 ${tasks.length}개를 등록했습니다. 다운로드 메뉴에서 확인할 수 있습니다.`);
     } catch (error) {
@@ -403,7 +417,7 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
               </div>
               <div className="player-video-details">
                 <Text strong className="player-video-title">{current.title === current.id ? `영상 ${current.id}` : current.title}</Text>
-                <Space wrap><Button size="small" onClick={() => onDownload?.([current])}>이 영상 다운로드</Button><a href={canonicalVideoUrl(current.id)} target="_blank" rel="noreferrer">YouTube에서 보기</a></Space>
+                <Space wrap><Button size="small" onClick={() => void downloadVideo(current)}>이 영상 다운로드</Button><a href={canonicalVideoUrl(current.id)} target="_blank" rel="noreferrer">YouTube에서 보기</a></Space>
               </div>
               <div className="player-timeline">
                 <Text type="secondary">{formatSeconds(currentTime)}</Text>
@@ -527,7 +541,7 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
                   </div>
                   <div className="player-queue-item-actions">
                     <Button type="text" size="small" className="player-queue-action" icon={<PlaybackIcon name="download" />}
-                      title="다운로드" aria-label={`${title} 다운로드`} onClick={() => onDownload?.([video])} />
+                      title="다운로드" aria-label={`${title} 다운로드`} onClick={() => void downloadVideo(video)} />
                     <Button type="text" size="small" danger className="player-queue-action" icon={<PlaybackIcon name="remove" />}
                       title="제거" aria-label={`${title} 제거`} onClick={() => remove(index)} />
                   </div>

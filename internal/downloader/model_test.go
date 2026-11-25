@@ -209,3 +209,19 @@ func TestQueueRejectsActiveDuplicates(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestValidatePlaylistName(t *testing.T) {
+	req := baseReq()
+	req.Mode = "mp3"
+	req.PlaylistName = "  재생목록 A  "
+	valid, err := Validate(req)
+	if err != nil || valid.PlaylistName != "재생목록 A" {
+		t.Fatalf("%+v %v", valid, err)
+	}
+	for _, name := range []string{strings.Repeat("가", 201), "bad\x00name"} {
+		req.PlaylistName = name
+		if _, err := Validate(req); err == nil {
+			t.Fatal("accepted invalid playlist name")
+		}
+	}
+}

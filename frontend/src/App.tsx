@@ -5,8 +5,7 @@ import SettingsPanel from './features/settings/SettingsPanel';
 import PlayerPanel from './features/player/PlayerPanel';
 import PlaylistPanel from './features/playlists/PlaylistPanel';
 import DownloadPanel from './features/downloads/DownloadPanel';
-import type { DownloadSelection } from './features/downloads/downloadModel';
-import type { QueueVideo } from './features/player/playerModel';
+import type { DownloadSelection, DownloadVideo } from './features/downloads/downloadModel';
 import type { LocalPlaylist, PlaylistPlayRequest } from './features/playlists/playlistModel';
 import { toQueueVideos } from './features/playlists/playlistModel';
 import { getBootstrap } from './lib/backend';
@@ -49,7 +48,7 @@ export default function App() {
     setPlaylistRequest(prev => ({ token: (prev?.token ?? 0) + 1, videos: toQueueVideos(playlist), playlistId: playlist.id, startIndex }));
   };
 
-  const prepareDownload = (videos: QueueVideo[]) => {
+  const prepareDownload = (videos: DownloadVideo[]) => {
     setDownloadSelection(previous => ({token:(previous?.token ?? 0) + 1,videos}));
     setSection('downloads');
   };

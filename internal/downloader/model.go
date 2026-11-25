@@ -29,6 +29,7 @@ type Request struct {
 	VideoID      string   `json:"videoId"`
 	ProfileID    string   `json:"profileId,omitempty"`
 	Title        string   `json:"title,omitempty"`
+	PlaylistName string   `json:"playlistName,omitempty"`
 	PublishDate  string   `json:"publishDate,omitempty"`
 	Mode         string   `json:"mode"`             // video | mp3
 	Format       string   `json:"format,omitempty"` // mp4 | mkv | webm
@@ -57,6 +58,10 @@ func Validate(req Request) (Request, error) {
 	req.Title = strings.TrimSpace(req.Title)
 	if utf8.RuneCountInString(req.Title) > 200 {
 		return Request{}, errors.New("영상 제목이 너무 깁니다")
+	}
+	req.PlaylistName = strings.TrimSpace(req.PlaylistName)
+	if utf8.RuneCountInString(req.PlaylistName) > 200 || strings.ContainsRune(req.PlaylistName, '\x00') {
+		return Request{}, errors.New("재생목록 이름이 올바르지 않습니다")
 	}
 	req.PublishDate = strings.TrimSpace(req.PublishDate)
 	if req.PublishDate != "" {
