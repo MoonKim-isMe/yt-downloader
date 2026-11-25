@@ -2,7 +2,7 @@ import { Alert, Button, Card, Empty, Input, List, Modal, Space, Spin, Tag, Typog
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
-  addPlaylistVideos, createPlaylist, deletePlaylist, importYouTubePlaylist, listPlaylists,
+  addPlaylistVideos, deletePlaylist, importYouTubePlaylist, listPlaylists,
   loadSelectedPlaylistId, previewYouTubePlaylist, removePlaylistVideo, renamePlaylist,
   reorderPlaylist, saveSelectedPlaylistId,
 } from '../../lib/backend';
@@ -14,7 +14,7 @@ import { comparePlaylistSource, reorderItemIds } from './playlistModel';
 const { Text, Title } = Typography;
 
 type Props = { revision?: number; onPlay: (playlist: LocalPlaylist, index: number) => void; onDownload?: (videos: QueueVideo[]) => void };
-type EditorMode = 'create' | 'rename' | null;
+type EditorMode = 'rename' | null;
 
 function errorText(error: unknown) { return error instanceof Error ? error.message : String(error); }
 
@@ -29,10 +29,12 @@ export default function PlaylistPanel({ onPlay, onDownload, revision = 0 }: Prop
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [videoURL, setVideoURL] = useState('');
   const [sourceURL, setSourceURL] = useState('');
+  const [importOpen, setImportOpen] = useState(false);
   const [preview, setPreview] = useState<YouTubePlaylistPreview | null>(null);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
   const draggedItemId = useRef<number | null>(null);
+  const [dropItemId, setDropItemId] = useState<number | null>(null);
 
   const selected = useMemo(() => lists.find(item => item.id === selectedId) ?? null, [lists, selectedId]);
   const existingSource = useMemo(() => preview ? lists.find(item => item.sourceId && item.sourceId === preview.sourceId) ?? null : null, [lists, preview]);
@@ -74,8 +76,8 @@ export default function PlaylistPanel({ onPlay, onDownload, revision = 0 }: Prop
   const saveEditor = () => perform(async () => {
     const name = editorName.trim();
     if (!name || [...name].length > 100) throw new Error('이름은 1~100자로 입력해 주세요.');
-    const saved = editorMode === 'rename' && selected
-      ? await renamePlaylist(selected.id, name) : await createPlaylist(name);
+    if (!selected) return;
+    const saved = await renamePlaylist(selected.id, name);
     upsert(saved);
     select(saved.id);
     setEditorMode(null);
@@ -112,16 +114,18 @@ export default function PlaylistPanel({ onPlay, onDownload, revision = 0 }: Prop
   });
 
   const move = (fromId: number, toId: number) => {
-    if (!selected || fromId === toId) return;
+    if (!selected || busy || analyzing || loading || fromId === toId || !selected.items.some(item => item.id === fromId) || !selected.items.some(item => item.id === toId)) return;
     const ids = reorderItemIds(selected.items, fromId, toId);
     void applyOrder(ids);
   };
 
   const analyze = async (value: string) => {
+    if (!value.trim() || busy || analyzing) return;
     setAnalyzing(true); setError('');
     try {
       const info = await previewYouTubePlaylist(value);
       setPreview(info);
+      setImportOpen(false);
       setReviewOpen(true);
     } catch (reason) { setError(errorText(reason)); }
     finally { setAnalyzing(false); }
@@ -144,76 +148,117 @@ export default function PlaylistPanel({ onPlay, onDownload, revision = 0 }: Prop
   }, '새 영상만 추가했습니다. 기존 순서와 로컬 변경사항은 유지됩니다.');
 
   const actionsDisabled = busy || analyzing || loading;
+  const clearDrag = () => { draggedItemId.current = null; setDropItemId(null); };
 
   return (
     <div className="playlist-layout">
-      <Card title={`내 플레이리스트 (${lists.length})`} className="content-card playlist-sidebar"
-        extra={<Button size="small" type="primary" disabled={actionsDisabled} onClick={() => { setEditorMode('create'); setEditorName(''); }}>새 목록</Button>}>
+      <Card title={<div className="playlist-sidebar-heading">내 플레이리스트 <span className="playlist-sidebar-count">{lists.length}</span></div>} className="content-card playlist-sidebar">
+        <Button block className="playlist-import-button" disabled={actionsDisabled}
+          onClick={() => { setSourceURL(''); setError(''); setImportOpen(true); }}>재생목록 가져오기</Button>
         {loading ? <div className="playlist-loading"><Spin /></div> : null}
-        {!loading && !lists.length ? <Empty description="저장된 플레이리스트가 없습니다." /> : null}
-        {!loading && lists.map(list => (
-          <button type="button" key={list.id} className={`playlist-select ${selectedId === list.id ? 'active' : ''}`}
-            onClick={() => select(list.id)}>
-            <span className="playlist-select-title">{list.name}</span>
-            <span className="playlist-select-meta">{list.items.length}개 영상 {list.sourceId ? '· YouTube 가져옴' : ''}</span>
-          </button>
-        ))}
+        {!loading && !lists.length ? (
+          <Empty className="playlist-sidebar-empty" image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description={<Text type="secondary">저장된 재생목록이 없습니다.</Text>} />
+        ) : null}
+        {!loading && lists.length > 0 ? <div className="playlist-select-list">
+          {lists.map(list => (
+            <button type="button" key={list.id} className={`playlist-select ${selectedId === list.id ? 'active' : ''}`}
+              aria-pressed={selectedId === list.id} onClick={() => select(list.id)}>
+              <span className="playlist-select-title" title={list.name}>{list.name}</span>
+              <span className="playlist-select-meta">{list.items.length}개 영상 {list.sourceId ? '· YouTube 가져옴' : ''}</span>
+            </button>
+          ))}
+        </div> : null}
       </Card>
       <div className="playlist-details">
-        {error ? <Alert showIcon type="error" message="작업을 완료하지 못했습니다" description={error} closable onClose={() => setError('')} /> : null}
+        {error && !importOpen ? <Alert showIcon type="error" message="작업을 완료하지 못했습니다" description={error} closable onClose={() => setError('')} /> : null}
         {selected ? (
-          <Card className="content-card" title={<Space wrap><span>{selected.name}</span>{selected.sourceId ? <Tag color="blue">YouTube 원본 연결</Tag> : null}</Space>}
-            extra={<Space wrap>
+          <Card className="content-card playlist-detail-card" title={<Space size={6} wrap><span className="playlist-detail-name" title={selected.name}>{selected.name}</span>{selected.sourceId ? <Tag color="blue">YouTube 원본 연결</Tag> : null}</Space>}
+            extra={<Space size={4}>
               <Button size="small" onClick={() => { setEditorMode('rename'); setEditorName(selected.name); }} disabled={actionsDisabled}>이름 변경</Button>
               <Button size="small" danger onClick={() => setDeleteOpen(true)} disabled={actionsDisabled}>삭제</Button>
             </Space>}>
             <div className="playlist-heading-row">
-              <Text type="secondary">저장된 순서대로 재생합니다. 원본 YouTube 목록과는 독립적으로 편집됩니다.</Text>
-              <Space wrap><Button disabled={!selected.items.length || actionsDisabled} onClick={() => onDownload?.(selected.items.map(item => ({id:item.videoId,title:item.title})))}>전체 다운로드</Button>
-              <Button type="primary" disabled={!selected.items.length || actionsDisabled} onClick={() => onPlay(selected, 0)}>전체 재생</Button></Space>
+              <Text type="secondary" className="playlist-detail-count">영상 {selected.items.length}개</Text>
+              <div className="playlist-batch-actions">
+                <Button size="small" disabled={!selected.items.length || actionsDisabled} onClick={() => onDownload?.(selected.items.map(item => ({id:item.videoId,title:item.title})))}>전체 다운로드</Button>
+                <Button size="small" type="primary" disabled={!selected.items.length || actionsDisabled} onClick={() => onPlay(selected, 0)}>전체 재생</Button>
+              </div>
             </div>
             {selected.sourceUrl ? <div className="playlist-source-row"><a href={selected.sourceUrl} rel="noreferrer" target="_blank">원본 재생목록 보기</a><Button size="small" loading={analyzing} disabled={busy} onClick={() => void analyze(selected.sourceUrl!)}>원본 변경 확인</Button></div> : null}
             <Space.Compact block className="playlist-add-row">
               <Input value={videoURL} aria-label="추가할 YouTube 영상 URL" placeholder="YouTube 영상 주소를 붙여넣어 추가" onChange={event => setVideoURL(event.target.value)} onPressEnter={() => void addVideo()} disabled={actionsDisabled} />
               <Button onClick={() => void addVideo()} disabled={!videoURL.trim() || actionsDisabled} loading={busy}>영상 추가</Button>
             </Space.Compact>
-            <Text type="secondary" className="playlist-drag-hint">영상 순서는 드래그 또는 위·아래 버튼으로 변경할 수 있습니다. (최대 500개, 중복 영상 제외)</Text>
-            <List locale={{emptyText:'이 목록에 영상이 없습니다.'}} dataSource={selected.items}
-              renderItem={(item, index) => (
-                <List.Item className="playlist-video-item" key={item.id}
-                  actions={[
-                    <Button key="play" type="link" size="small" onClick={() => onPlay(selected, index)}>재생</Button>,
-                    <Button key="download" type="link" size="small" onClick={() => onDownload?.([{id:item.videoId,title:item.title}])}>다운로드</Button>,
-                    <Button key="up" type="text" size="small" title="위로 이동" aria-label={`${item.title} 위로 이동`} disabled={actionsDisabled || index === 0} onClick={() => move(item.id, selected.items[index-1].id)}>↑</Button>,
-                    <Button key="down" type="text" size="small" title="아래로 이동" aria-label={`${item.title} 아래로 이동`} disabled={actionsDisabled || index === selected.items.length-1} onClick={() => move(item.id, selected.items[index+1].id)}>↓</Button>,
-                    <Button key="remove" type="text" danger size="small" disabled={actionsDisabled} onClick={() => void removeVideo(item.id)}>제거</Button>,
-                  ]}>
-                  <div className="playlist-draggable" draggable={!actionsDisabled} onDragStart={event => {
-                    draggedItemId.current = item.id;
-                    event.dataTransfer.effectAllowed = 'move';
-                    event.dataTransfer.setData('text/plain', String(item.id));
-                  }} onDragOver={event => { event.preventDefault(); event.dataTransfer.dropEffect = 'move'; }}
-                    onDrop={event => { event.preventDefault(); const from = draggedItemId.current; draggedItemId.current = null; if (from !== null) move(from, item.id); }}
-                    onDragEnd={() => { draggedItemId.current = null; }}>
-                    <span aria-hidden className="playlist-drag-handle">⋮⋮</span>
+            <List className="playlist-video-list" rowKey="id" split={false} locale={{emptyText:'이 목록에 영상이 없습니다.'}} dataSource={selected.items}
+              renderItem={(item, index) => {
+                const title = !item.title || item.title === item.videoId ? `제목 미확인 영상 ${index + 1}` : item.title;
+                return (
+                  <List.Item className={`playlist-video-item${dropItemId === item.id ? ' is-drop-target' : ''}`}
+                    onDragOver={event => {
+                      if (actionsDisabled || draggedItemId.current === null) return;
+                      event.preventDefault();
+                      event.dataTransfer.dropEffect = 'move';
+                      setDropItemId(draggedItemId.current === item.id ? null : item.id);
+                    }}
+                    onDrop={event => {
+                      const from = draggedItemId.current;
+                      if (from === null) return;
+                      event.preventDefault();
+                      clearDrag();
+                      move(from, item.id);
+                    }}>
+                    <Button type="text" className="playlist-drag-handle" size="small" draggable={!actionsDisabled && selected.items.length > 1}
+                      disabled={actionsDisabled || selected.items.length < 2}
+                      title="드래그 또는 방향키(↑/↓)로 순서 변경" aria-label={`${title} 순서 변경`}
+                      onDragStart={event => {
+                        draggedItemId.current = item.id;
+                        event.dataTransfer.effectAllowed = 'move';
+                        event.dataTransfer.setData('text/plain', String(item.id));
+                      }}
+                      onDragEnd={clearDrag}
+                      onKeyDown={event => {
+                        if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+                        event.preventDefault();
+                        const target = selected.items[index + (event.key === 'ArrowUp' ? -1 : 1)];
+                        if (target) move(item.id, target.id);
+                      }}>⋮⋮</Button>
                     <span className="playlist-position">{index + 1}</span>
-                    <div className="playlist-video-text"><Text className="playlist-video-title" ellipsis>{item.title}</Text><Text type="secondary" className="playlist-video-id">{item.videoId}</Text></div>
-                  </div>
-                </List.Item>
-              )} />
+                    <Text className="playlist-video-title" title={title}>{title}</Text>
+                    <div className="playlist-video-actions">
+                      <Button type="text" size="small" className="playlist-video-action playlist-video-play" title="재생" aria-label={`${title} 재생`}
+                        icon={<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 4v16l13-8z" /></svg>}
+                        onClick={() => onPlay(selected, index)} />
+                      <Button type="text" size="small" className="playlist-video-action" title="다운로드" aria-label={`${title} 다운로드`}
+                        icon={<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" /></svg>}
+                        onClick={() => onDownload?.([{id:item.videoId,title:item.title}])} />
+                      <Button type="text" size="small" danger className="playlist-video-action" title="제거" aria-label={`${title} 제거`} disabled={actionsDisabled}
+                        icon={<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>}
+                        onClick={() => void removeVideo(item.id)} />
+                    </div>
+                  </List.Item>
+                );
+              }} />
           </Card>
-        ) : <Card className="content-card"><Empty description="재생목록을 만들거나 왼쪽에서 선택해 주세요." /></Card>}
-        <Card title="YouTube 재생목록 가져오기" className="content-card">
-          <Text type="secondary" className="playlist-import-note">공개 YouTube 재생목록의 영상 정보를 가져와 로컬에 저장합니다. 영상 파일을 다운로드하지 않습니다.</Text>
-          <Space.Compact block>
-            <Input value={sourceURL} placeholder="https://www.youtube.com/playlist?list=..." aria-label="YouTube 재생목록 URL" disabled={actionsDisabled}
-              onChange={event => setSourceURL(event.target.value)} onPressEnter={() => void analyze(sourceURL)} />
-            <Button loading={analyzing} disabled={!sourceURL.trim() || busy} onClick={() => void analyze(sourceURL)}>분석</Button>
-          </Space.Compact>
-        </Card>
+        ) : <Card className="content-card playlist-details-placeholder">
+          <div className="playlist-details-empty">
+            <Text strong>{loading ? '재생목록을 불러오는 중입니다' : '재생목록을 선택해 주세요'}</Text>
+            {!loading ? <Text type="secondary">왼쪽에서 저장된 재생목록을 선택하거나 새 재생목록을 가져올 수 있습니다.</Text> : null}
+          </div>
+        </Card>}
       </div>
 
-      <Modal title={editorMode === 'create' ? '새 플레이리스트' : '플레이리스트 이름 변경'} open={editorMode !== null}
+      <Modal title="YouTube 재생목록 가져오기" open={importOpen} okText="분석" cancelText="취소"
+        confirmLoading={analyzing} closable={!analyzing} maskClosable={!analyzing}
+        cancelButtonProps={{disabled:analyzing}} okButtonProps={{disabled:!sourceURL.trim() || actionsDisabled}}
+        onCancel={() => { if (!analyzing) { setImportOpen(false); setError(''); } }}
+        onOk={() => void analyze(sourceURL)}>
+        <Text type="secondary" className="playlist-import-note">공개 YouTube 재생목록의 영상 정보를 가져와 로컬에 저장합니다. 영상 파일을 다운로드하지 않습니다.</Text>
+        <Input value={sourceURL} placeholder="https://www.youtube.com/playlist?list=..." aria-label="YouTube 재생목록 URL"
+          disabled={actionsDisabled} onChange={event => setSourceURL(event.target.value)} onPressEnter={() => void analyze(sourceURL)} />
+        {error ? <Alert className="playlist-review-alert" showIcon type="error" message={error} /> : null}
+      </Modal>
+      <Modal title="플레이리스트 이름 변경" open={editorMode !== null}
         onCancel={() => setEditorMode(null)} onOk={() => void saveEditor()} confirmLoading={busy} okText="저장" okButtonProps={{disabled:!editorName.trim()}}>
         <Input autoFocus value={editorName} maxLength={100} aria-label="플레이리스트 이름" placeholder="재생목록 이름" onChange={event => setEditorName(event.target.value)} onPressEnter={() => void saveEditor()} />
       </Modal>

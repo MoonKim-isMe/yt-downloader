@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parseYouTubeVideoUrl, appendToQueue, removeFromQueue, nextQueueIndex,
-  makeShufflePool, defaultPlaybackState, formatSeconds,
+  makeShufflePool, defaultPlaybackState, formatSeconds, reorderQueue, moveQueueIndex,
 } from '../src/features/player/playerModel.ts';
 
 const id = 'dQw4w9WgXcQ';
@@ -55,4 +55,31 @@ test('no automatic shuffle repeat when repeat is off', () => {
   assert.equal(first.index, 1);
   const second = nextQueueIndex({ ...s, currentIndex: 1 }, first.pool, true);
   assert.equal(second.index, -1);
+});
+
+test('queue reorder preserves active occurrence, position and playback settings', () => {
+  const queue = [{ id, title: 'first' }, { id: 'M7lc1UVf-VE', title: 'second' }, { id, title: 'duplicate' }];
+  const state = { ...defaultPlaybackState, queue, currentIndex: 2, positionSeconds: 42, repeatMode: 'all', shuffle: true, volume: 35 };
+  const moved = reorderQueue(state, 2, 0);
+  assert.deepEqual(moved.queue, [queue[2], queue[0], queue[1]]);
+  assert.equal(moved.currentIndex, 0);
+  assert.equal(moved.queue[moved.currentIndex], queue[2]);
+  assert.equal(moved.positionSeconds, 42);
+  assert.equal(moved.repeatMode, 'all');
+  assert.equal(moved.shuffle, true);
+  assert.equal(moved.volume, 35);
+  assert.deepEqual(state.queue, queue);
+  const crossed = reorderQueue(state, 0, 2);
+  assert.equal(crossed.currentIndex, 1);
+  assert.equal(crossed.queue[crossed.currentIndex], queue[2]);
+  assert.equal(nextQueueIndex({ ...crossed, shuffle: false }, [], true).index, 2);
+  assert.equal(reorderQueue(state, -1, 0), state);
+  assert.equal(reorderQueue(state, 0, 3), state);
+  assert.equal(reorderQueue(state, 1, 1), state);
+});
+
+test('queue reorder remaps shuffle pool and history by position', () => {
+  assert.deepEqual([0, 1, 2, 3].map(i => moveQueueIndex(i, 0, 3)), [3, 0, 1, 2]);
+  assert.deepEqual([0, 1, 2, 3].map(i => moveQueueIndex(i, 3, 0)), [1, 2, 3, 0]);
+  assert.equal(moveQueueIndex(-1, 3, 0), -1);
 });
