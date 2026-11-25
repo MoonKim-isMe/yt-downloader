@@ -41,3 +41,22 @@ func TestValidateRejectsInvalidState(t *testing.T) {
 		})
 	}
 }
+
+func TestDirectVideoValidation(t *testing.T) {
+	s := Default()
+	s.DirectVideo = &Video{ID: "dQw4w9WgXcQ", Title: "  Direct  "}
+	s.PositionSeconds = 42
+	s.SourcePlaylistID = 7
+	got, err := Validate(s)
+	if err != nil || got.DirectVideo == nil || got.DirectVideo.Title != "Direct" || got.PositionSeconds != 42 || got.CurrentIndex != -1 || got.SourcePlaylistID != 7 {
+		t.Fatalf("direct playback: %+v %v", got, err)
+	}
+	s.Queue = []Video{{ID: "M7lc1UVf-VE"}}
+	s.CurrentIndex = 0
+	got, err = Validate(s)
+	if err != nil || got.CurrentIndex != 0 || len(got.Queue) != 1 || got.PositionSeconds != 42 {
+		t.Fatalf("queue retained: %+v %v", got, err)
+	}
+	s.DirectVideo = &Video{ID: "invalid"}
+	if _, err = Validate(s); err == nil { t.Fatal("invalid direct video accepted") }
+}

@@ -341,3 +341,6 @@ body { font-family: 'Segoe UI', 'Malgun Gothic', sans-serif; }
 .player-queue-source > .ant-typography:first-child { min-width:0; flex:1; font-size:13px; }
 .player-queue-unsaved { flex-shrink:0; font-size:12px; }
 .player-queue-header-actions .player-queue-save-as:not(:disabled) { color:var(--queue-accent); }
+
+/* Direct URL playback belongs to the current player card, not the queue. */
+.player-direct-url-control { margin-bottom:12px; }

@@ -3,6 +3,7 @@ export interface QueueVideo { id: string; title: string }
 export interface PlaybackState {
   queue: QueueVideo[];
   sourcePlaylistId?: number;
+  directVideo?: QueueVideo;
   currentIndex: number;
   positionSeconds: number;
   repeatMode: RepeatMode;
@@ -43,16 +44,16 @@ export const canonicalVideoUrl = (id: string): string => `https://www.youtube.co
 
 export function appendToQueue(state: PlaybackState, item: QueueVideo): PlaybackState {
   if (state.queue.length >= MAX_QUEUE_SIZE) throw new Error(`재생 큐에는 최대 ${MAX_QUEUE_SIZE}개까지 추가할 수 있습니다.`);
-  return { ...state, queue: [...state.queue, item], currentIndex: state.queue.length, positionSeconds: 0 };
+  return { ...state, directVideo: undefined, queue: [...state.queue, item], currentIndex: state.queue.length, positionSeconds: 0 };
 }
 
 export function removeFromQueue(state: PlaybackState, index: number): PlaybackState {
   if (index < 0 || index >= state.queue.length) return state;
   const queue = state.queue.filter((_, i) => i !== index);
-  if (!queue.length) return { ...state, queue: [], currentIndex: -1, positionSeconds: 0 };
+  if (!queue.length) return { ...state, queue: [], currentIndex: -1, positionSeconds: state.directVideo ? state.positionSeconds : 0 };
   const currentIndex = index < state.currentIndex ? state.currentIndex - 1
     : index === state.currentIndex ? Math.min(index, queue.length - 1) : state.currentIndex;
-  return { ...state, queue, currentIndex, positionSeconds: index === state.currentIndex ? 0 : state.positionSeconds };
+  return { ...state, queue, currentIndex, positionSeconds: !state.directVideo && index === state.currentIndex ? 0 : state.positionSeconds };
 }
 
 // Reordering uses positions, not video IDs: the queue may contain duplicate videos.
@@ -119,4 +120,34 @@ export function playlistQueueChanged(queue: QueueVideo[], saved: QueueVideo[]): 
 
 export function linkPlaybackToPlaylist(state: PlaybackState, playlistId: number): PlaybackState {
   return { ...state, sourcePlaylistId: playlistId };
+}
+
+export function activeVideo(state: PlaybackState): QueueVideo | undefined {
+  return state.directVideo ?? state.queue[state.currentIndex];
+}
+
+// Existing items retain their queue identity. External videos are independent
+// of the queue until the user explicitly adds the currently playing video.
+export function playDirectVideo(state: PlaybackState, video: QueueVideo): PlaybackState {
+  const index = state.queue.findIndex(item => item.id === video.id);
+  if (index >= 0) return { ...state, directVideo: undefined, currentIndex: index, positionSeconds: 0 };
+  return { ...state, directVideo: video, positionSeconds: 0 };
+}
+
+export function addDirectVideoToQueue(state: PlaybackState): PlaybackState {
+  const video = state.directVideo;
+  if (!video) return state;
+  const existing = state.queue.findIndex(item => item.id === video.id);
+  if (existing >= 0) return { ...state, directVideo: undefined, currentIndex: existing };
+  if (state.queue.length >= MAX_QUEUE_SIZE) throw new Error(`재생 큐에는 최대 ${MAX_QUEUE_SIZE}개까지 추가할 수 있습니다.`);
+  // The selected video and its playback position stay unchanged.
+  return { ...state, directVideo: undefined, queue: [...state.queue, video], currentIndex: state.queue.length };
+}
+
+export function resumeQueueIndex(state: PlaybackState): number {
+  return state.queue.length ? Math.max(0, Math.min(state.currentIndex, state.queue.length - 1)) : -1;
+}
+
+export function clearPlaybackQueue(state: PlaybackState): PlaybackState {
+  return { ...state, queue: [], currentIndex: -1, positionSeconds: state.directVideo ? state.positionSeconds : 0 };
 }

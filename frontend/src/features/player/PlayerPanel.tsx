@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 
 import { createPlaylistFromQueue, enqueueDownloads, getPlaybackState, listPlaylists, savePlaybackState, updatePlaylistFromQueue } from '../../lib/backend';
 import { appendToQueue, canonicalVideoUrl, defaultPlaybackState, formatSeconds, makeShufflePool,
-  moveQueueIndex, nextQueueIndex, parseYouTubeVideoUrl, removeFromQueue, reorderQueue, playlistQueueChanged, linkPlaybackToPlaylist } from './playerModel';
+  moveQueueIndex, nextQueueIndex, parseYouTubeVideoUrl, removeFromQueue, reorderQueue, MAX_QUEUE_SIZE, playlistQueueChanged, linkPlaybackToPlaylist, activeVideo, playDirectVideo, addDirectVideoToQueue, resumeQueueIndex, clearPlaybackQueue } from './playerModel';
 import type { PlaybackState, QueueVideo, RepeatMode } from './playerModel';
 import YouTubeFrame from './YouTubeFrame';
 import type { FrameHandle } from './YouTubeFrame';
@@ -41,7 +41,7 @@ const REPEAT_OPTIONS: { label: string; value: RepeatMode }[] = [
   { label: '전체 반복', value: 'all' },
 ];
 
-export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlaylistSaved, playlistRevision = 0 }: { playRequest?: PlaylistPlayRequest | null; onDownload?: (videos: DownloadVideo[]) => void; urlTarget: HTMLDivElement | null; onPlaylistSaved: () => void; playlistRevision?: number }) {
+export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlaylistSaved, playlistRevision = 0, showDirectUrl = false }: { playRequest?: PlaylistPlayRequest | null; onDownload?: (videos: DownloadVideo[]) => void; urlTarget: HTMLDivElement | null; onPlaylistSaved: () => void; playlistRevision?: number; showDirectUrl?: boolean }) {
   const [state, setState] = useState<PlaybackState>(defaultPlaybackState);
   const [hydrated, setHydrated] = useState(false);
   const [url, setUrl] = useState('');
@@ -91,7 +91,7 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
     let disposed = false;
     getPlaybackState().then(saved => {
       if (disposed) return;
-      const safe = saved.queue?.length ? saved : { ...saved, queue: [], currentIndex: -1, positionSeconds: 0 };
+      const safe = saved.queue?.length ? saved : { ...saved, queue: [], currentIndex: -1, positionSeconds: saved.directVideo ? saved.positionSeconds : 0 };
       update(safe);
       shufflePoolRef.current = makeShufflePool(safe.queue.length, safe.currentIndex);
       setCurrentTime(safe.positionSeconds);
@@ -115,7 +115,7 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
     setUpdateError('');
     const previous = stateRef.current;
     const next: PlaybackState = {
-      ...previous, queue: playRequest.videos, sourcePlaylistId: playRequest.playlistId,
+      ...previous, directVideo: undefined, queue: playRequest.videos, sourcePlaylistId: playRequest.playlistId,
       currentIndex: Math.max(0, Math.min(playRequest.startIndex, playRequest.videos.length - 1)),
       positionSeconds: 0,
     };
@@ -163,7 +163,7 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
   }, [queueSave]);
 
   useEffect(() => {
-    if (!ready || state.currentIndex < 0) return;
+    if (!ready || !activeVideo(state)) return;
     const timer = window.setInterval(() => {
       const position = playerRef.current?.currentTime() ?? 0;
       const total = playerRef.current?.duration() ?? 0;
@@ -178,27 +178,38 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
       if (Number.isFinite(total) && total >= 0) setDuration(total);
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [ready, state.currentIndex, status, update]);
+  }, [ready, state.currentIndex, state.directVideo?.id, status, update]);
 
   const select = (index: number, backtrack = true) => {
     const current = stateRef.current;
     if (index < 0 || index >= current.queue.length) return;
-    if (current.currentIndex === index) {
+    if (!current.directVideo && current.currentIndex === index) {
       playerRef.current?.seek(0);
       playerRef.current?.play();
       return;
     }
-    if (backtrack && current.currentIndex !== index) historyRef.current.push(current.currentIndex);
+    if (backtrack && !current.directVideo && current.currentIndex >= 0 && current.currentIndex !== index) historyRef.current.push(current.currentIndex);
     setLoadNonce(value => value + 1);
     lastRecordedSecond.current = -1;
     setPlayerError('');
     setCurrentTime(0);
     setDuration(0);
-    update({ ...current, currentIndex: index, positionSeconds: 0 });
+    update({ ...current, directVideo: undefined, currentIndex: index, positionSeconds: 0 });
   };
 
   const handleNext = (automatic: boolean) => {
     const current = stateRef.current;
+    if (current.directVideo) {
+      if (automatic && current.repeatMode === 'one') {
+        playerRef.current?.seek(0);
+        playerRef.current?.play();
+        return;
+      }
+      const index = resumeQueueIndex(current);
+      if (index >= 0) select(index, false);
+      else if (!automatic) message.info('재생목록에 영상이 없습니다.');
+      return;
+    }
     const next = nextQueueIndex(current, shufflePoolRef.current, automatic);
     if (next.index === -1) {
       if (!automatic) message.info('다음 영상이 없습니다.');
@@ -220,6 +231,12 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
       return;
     }
     const current = stateRef.current;
+    if (current.directVideo) {
+      const index = resumeQueueIndex(current);
+      if (index >= 0) select(index, false);
+      else { playerRef.current?.seek(0); setCurrentTime(0); }
+      return;
+    }
     const previous = current.shuffle && historyRef.current.length
       ? historyRef.current.pop()! : current.currentIndex > 0
         ? current.currentIndex - 1 : current.repeatMode === 'all' ? current.queue.length - 1 : current.currentIndex;
@@ -227,10 +244,10 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
     shufflePoolRef.current = makeShufflePool(current.queue.length, previous);
   };
 
-  const handleURL = () => {
+  const handleURL = (direct = false) => {
     try {
       const video = parseYouTubeVideoUrl(url);
-      const next = appendToQueue(stateRef.current, video);
+      const next = direct ? playDirectVideo(stateRef.current, video) : appendToQueue(stateRef.current, video);
       setLoadNonce(value => value + 1);
       update(next);
       historyRef.current = [];
@@ -241,8 +258,25 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
       setUrl('');
       setCurrentTime(0);
       setDuration(0);
+      setStatus(-1);
     } catch (error) {
       setInputError(error instanceof Error ? error.message : String(error));
+    }
+  };
+
+  const addCurrentVideo = () => {
+    try {
+      const current = stateRef.current;
+      if (!current.directVideo || current.queue.some(item => item.id === current.directVideo?.id)) return;
+      const position = playerRef.current?.currentTime() ?? current.positionSeconds;
+      const next = addDirectVideoToQueue({ ...current, positionSeconds: Number.isFinite(position) ? Math.max(0, position) : current.positionSeconds });
+      update(next);
+      queueSave(next);
+      historyRef.current = [];
+      shufflePoolRef.current = makeShufflePool(next.queue.length, next.currentIndex);
+      message.success('재생목록에 영상을 추가했습니다.');
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : String(error));
     }
   };
 
@@ -253,7 +287,7 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
   };
 
   const remove = (index: number) => {
-    const wasCurrent = index === stateRef.current.currentIndex;
+    const wasCurrent = !stateRef.current.directVideo && index === stateRef.current.currentIndex;
     const next = removeFromQueue(stateRef.current, index);
     update(next);
     historyRef.current = [];
@@ -282,7 +316,7 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
   };
 
   const handleStatus = (code: number, eventVideoId: string) => {
-    const active = stateRef.current.queue[stateRef.current.currentIndex];
+    const active = activeVideo(stateRef.current);
     if (active && eventVideoId && active.id !== eventVideoId) return;
     setStatus(code);
     if (code === 0) handleNext(true);
@@ -294,8 +328,16 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
 
   const handleTitle = (videoId: string, title: string) => {
     const current = stateRef.current;
+    const clean = title.trim();
+    if (!clean || [...clean].length > 200) return;
+    if (current.directVideo) {
+      if (current.directVideo.id === videoId && current.directVideo.title !== clean) {
+        update({ ...current, directVideo: { ...current.directVideo, title: clean } });
+      }
+      return;
+    }
     const i = current.currentIndex;
-    if (i < 0 || current.queue[i]?.id !== videoId || !title.trim() || current.queue[i]?.title === title || title.length > 200) return;
+    if (i < 0 || current.queue[i]?.id !== videoId || current.queue[i]?.title === clean) return;
     update({ ...current, queue: current.queue.map((video, index) => index === i ? { ...video, title: title.trim() } : video) });
   };
 
@@ -365,9 +407,9 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
     const name = playlistId ? (await listPlaylists()).find(list => list.id === playlistId)?.name : undefined;
     return withPlaylistName(videos, name);
   };
-  const downloadVideo = async (video: QueueVideo) => {
+  const downloadVideo = async (video: QueueVideo, direct = false) => {
     try {
-      onDownload?.(await resolveDownloadVideos([video], stateRef.current.sourcePlaylistId));
+      onDownload?.(await resolveDownloadVideos([video], direct ? undefined : stateRef.current.sourcePlaylistId));
     } catch (error) {
       message.error(error instanceof Error ? error.message : String(error));
     }
@@ -391,19 +433,22 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
     }
   };
 
-  const current = state.queue[state.currentIndex];
+  const current = activeVideo(state);
+  const canAddCurrent = !!state.directVideo && !state.queue.some(item => item.id === current?.id);
+  const urlControl = (direct: boolean) => <>
+    <Space.Compact className={`player-url-control${direct ? ' player-direct-url-control' : ''}`} block>
+      <Input value={url} onChange={event => setUrl(event.target.value)} onPressEnter={() => { if (hydrated) handleURL(direct); }}
+        disabled={!hydrated} aria-label="YouTube 영상 URL" placeholder="https://www.youtube.com/watch?v=..." />
+      <Button type="primary" onClick={() => handleURL(direct)} disabled={!hydrated || !url.trim()}>{direct ? '재생' : '영상 추가·재생'}</Button>
+    </Space.Compact>
+    {inputError ? <Alert className="player-alert" showIcon type="warning" message={inputError} /> : null}
+  </>;
   return (
     <div className="player-layout">
-      {urlTarget ? createPortal(<>
-        <Space.Compact className="player-url-control" block>
-          <Input value={url} onChange={event => setUrl(event.target.value)} onPressEnter={() => { if (hydrated) handleURL(); }}
-            disabled={!hydrated} aria-label="YouTube 영상 URL" placeholder="https://www.youtube.com/watch?v=..." />
-          <Button type="primary" onClick={handleURL} disabled={!hydrated || !url.trim()}>영상 추가·재생</Button>
-        </Space.Compact>
-        {inputError ? <Alert className="player-alert" showIcon type="warning" message={inputError} /> : null}
-      </>, urlTarget) : null}
+      {urlTarget && !showDirectUrl ? createPortal(urlControl(false), urlTarget) : null}
       <section className="player-current-region" aria-label="현재 재생 중">
         <Card className="content-card player-card">
+          {showDirectUrl ? urlControl(true) : null}
           {storageError ? <Alert className="player-alert" showIcon type="error" message="재생 상태 저장소 오류" description={storageError} /> : null}
           {playerError ? <Alert className="player-alert" showIcon type="error" message="영상 재생에 실패했습니다" description={playerError} /> : null}
           {!hydrated ? <div className="player-empty"><Text type="secondary">마지막 재생 상태를 불러오는 중입니다.</Text></div> : null}
@@ -417,7 +462,12 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
               </div>
               <div className="player-video-details">
                 <Text strong className="player-video-title">{current.title === current.id ? `영상 ${current.id}` : current.title}</Text>
-                <Space wrap><Button size="small" onClick={() => void downloadVideo(current)}>이 영상 다운로드</Button><a href={canonicalVideoUrl(current.id)} target="_blank" rel="noreferrer">YouTube에서 보기</a></Space>
+                <Space wrap>
+                  {canAddCurrent ? <Button size="small" type="primary" onClick={addCurrentVideo} disabled={state.queue.length >= MAX_QUEUE_SIZE}
+                    title={state.queue.length >= MAX_QUEUE_SIZE ? '재생목록에 최대 500개까지 추가할 수 있습니다.' : undefined}>재생목록에 추가</Button> : null}
+                  <Button size="small" onClick={() => void downloadVideo(current, !!state.directVideo)}>이 영상 다운로드</Button>
+                  <a href={canonicalVideoUrl(current.id)} target="_blank" rel="noreferrer">YouTube에서 보기</a>
+                </Space>
               </div>
               <div className="player-timeline">
                 <Text type="secondary">{formatSeconds(currentTime)}</Text>
@@ -472,9 +522,10 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
               disabled={!hydrated || saving || !state.queue.length} onClick={openSaveAs}>새 목록으로 저장</Button>
             : <Button size="small" type="text" className="player-queue-clear" disabled={!state.queue.length || saving} onClick={() => {
               queueSession.current++;
-              update({ ...stateRef.current, queue: [], currentIndex: -1, positionSeconds: 0 });
+              const next = clearPlaybackQueue(stateRef.current);
+              update(next);
               historyRef.current = []; shufflePoolRef.current = [];
-              setReady(false); setPlayerError(''); setStatus(-1);
+              if (!next.directVideo) { setReady(false); setPlayerError(''); setStatus(-1); }
             }}>전체 비우기</Button>}</Space>}>
           {linked ? <div className="player-queue-source">
             <Text strong ellipsis={{ tooltip: activeSource?.name }}>{activeSource?.name ?? '저장된 재생목록'}</Text>
@@ -499,7 +550,7 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
           </div>
           <List className="player-queue-list" split={false} dataSource={state.queue} locale={{ emptyText: '재생 대기 중인 영상이 없습니다.' }}
             renderItem={(video, index) => {
-              const isCurrent = state.currentIndex === index;
+              const isCurrent = !state.directVideo && state.currentIndex === index;
               const title = !video.title || video.title === video.id ? `제목 미확인 영상 ${index + 1}` : video.title;
               return (
                 <List.Item className={`player-queue-item ${isCurrent ? 'is-current' : ''}`}

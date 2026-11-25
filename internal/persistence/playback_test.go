@@ -44,3 +44,17 @@ func TestPlaybackStateReopen(t *testing.T) {
 		t.Fatal("invalid playback state must not be saved")
 	}
 }
+
+func TestDirectPlaybackStateRoundTrip(t *testing.T) {
+	db, err := Open(":memory:")
+	if err != nil { t.Fatal(err) }
+	defer db.Close()
+	state := playback.Default()
+	state.DirectVideo = &playback.Video{ID:"dQw4w9WgXcQ",Title:"Direct"}
+	state.PositionSeconds = 27
+	if err := db.SavePlaybackState(state); err != nil { t.Fatal(err) }
+	got, err := db.LoadPlaybackState()
+	if err != nil || got.DirectVideo == nil || *got.DirectVideo != *state.DirectVideo || got.PositionSeconds != 27 || len(got.Queue) != 0 || got.CurrentIndex != -1 {
+		t.Fatalf("direct playback restore: %+v %v", got, err)
+	}
+}

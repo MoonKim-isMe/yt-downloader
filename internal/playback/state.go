@@ -19,6 +19,7 @@ type Video struct {
 type State struct {
 	Queue           []Video `json:"queue"`
 	SourcePlaylistID int64  `json:"sourcePlaylistId,omitempty"`
+	DirectVideo     *Video `json:"directVideo,omitempty"`
 	CurrentIndex    int     `json:"currentIndex"`
 	PositionSeconds float64 `json:"positionSeconds"`
 	RepeatMode      string  `json:"repeatMode"`
@@ -52,12 +53,28 @@ func Validate(s State) (State, error) {
 			return State{}, fmt.Errorf("영상 제목이 너무 깁니다")
 		}
 	}
+	if s.DirectVideo != nil {
+		video := *s.DirectVideo
+		if !youtubeID.MatchString(video.ID) {
+			return State{}, fmt.Errorf("직접 재생 영상 ID가 올바르지 않습니다")
+		}
+		video.Title = strings.TrimSpace(video.Title)
+		if video.Title == "" {
+			video.Title = video.ID
+		}
+		if len([]rune(video.Title)) > 200 {
+			return State{}, fmt.Errorf("영상 제목이 너무 깁니다")
+		}
+		s.DirectVideo = &video
+	}
 	if math.IsNaN(s.PositionSeconds) || math.IsInf(s.PositionSeconds, 0) || s.PositionSeconds < 0 || s.PositionSeconds > 604800 {
 		return State{}, fmt.Errorf("재생 위치가 올바르지 않습니다")
 	}
 	if len(s.Queue) == 0 {
 		s.CurrentIndex = -1
-		s.PositionSeconds = 0
+		if s.DirectVideo == nil {
+			s.PositionSeconds = 0
+		}
 	} else if s.CurrentIndex < 0 || s.CurrentIndex >= len(s.Queue) {
 		return State{}, fmt.Errorf("현재 영상 위치가 재생 큐 범위를 벗어났습니다")
 	}
