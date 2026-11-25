@@ -19,7 +19,7 @@ var (
 	getClientRect = user32.NewProc("GetClientRect")
 	getDPIForWindow = user32.NewProc("GetDpiForWindow")
 	setThreadDPIContext = user32.NewProc("SetThreadDpiAwarenessContext")
-	monitorFromRect = user32.NewProc("MonitorFromRect")
+	monitorFromWindow = user32.NewProc("MonitorFromWindow")
 	getMonitorInfo = user32.NewProc("GetMonitorInfoW")
 	setWindowPos = user32.NewProc("SetWindowPos")
 	isZoomed = user32.NewProc("IsZoomed")
@@ -76,10 +76,10 @@ func readNativeBounds(hwnd uintptr) (windowBounds, error) {
 	return bounds, nil
 }
 
-func nearestWorkArea(bounds windowBounds) (windowBounds, error) {
-	rect := bounds.rect()
-	// MONITOR_DEFAULTTONEAREST: also recovers windows after a monitor disconnects.
-	monitor, _, _ := monitorFromRect.Call(uintptr(unsafe.Pointer(&rect)), 2)
+// Snapshot the active monitor from the actual HWND before unmaximising or
+// resizing. MonitorFromWindow selects the monitor with the greatest overlap.
+func currentWorkArea(hwnd uintptr) (windowBounds, error) {
+	monitor, _, _ := monitorFromWindow.Call(hwnd, 2) // MONITOR_DEFAULTTONEAREST
 	if monitor == 0 {
 		return windowBounds{}, fmt.Errorf("사용 가능한 모니터를 찾을 수 없습니다")
 	}
@@ -95,12 +95,31 @@ func nearestWorkArea(bounds windowBounds) (windowBounds, error) {
 	return area, nil
 }
 
-func moveNativeWindow(hwnd uintptr, bounds windowBounds, positionOnly bool) error {
+func nativeDPI(hwnd uintptr) (int, error) {
+	if err := getDPIForWindow.Find(); err != nil {
+		return 0, fmt.Errorf("창 DPI 조회 실패: %w", err)
+	}
+	dpi, _, err := getDPIForWindow.Call(hwnd)
+	if dpi == 0 {
+		return 0, fmt.Errorf("창 DPI 조회 실패: %w", err)
+	}
+	return int(dpi), nil
+}
+
+func nativeFrameSize(hwnd uintptr, outer windowBounds, fromDPI, targetDPI int) (int, int, error) {
+	var client winRect
+	ok, _, err := getClientRect.Call(hwnd, uintptr(unsafe.Pointer(&client)))
+	if ok == 0 {
+		return 0, 0, fmt.Errorf("창 내부 크기 확인 실패: %w", err)
+	}
+	bounds := client.bounds()
+	return rescaleWindowPixels(max(0, outer.width-bounds.width), fromDPI, targetDPI),
+		rescaleWindowPixels(max(0, outer.height-bounds.height), fromDPI, targetDPI), nil
+}
+
+func moveNativeWindow(hwnd uintptr, bounds windowBounds) error {
 	// SWP_NOZORDER | SWP_NOACTIVATE keeps always-on-top unchanged.
 	flags := uintptr(0x0004 | 0x0010)
-	if positionOnly {
-		flags |= 0x0001 // SWP_NOSIZE
-	}
 	ok, _, err := setWindowPos.Call(hwnd, 0, uintptr(bounds.x), uintptr(bounds.y),
 		uintptr(bounds.width), uintptr(bounds.height), flags)
 	if ok == 0 {
@@ -111,19 +130,40 @@ func moveNativeWindow(hwnd uintptr, bounds windowBounds, positionOnly bool) erro
 
 func placeNativeWindow(hwnd uintptr, requested, area windowBounds) error {
 	target := fitWindowBounds(requested, area)
-	if err := moveNativeWindow(hwnd, target, false); err != nil {
-		return err
+	for attempt := 0; attempt < 3; attempt++ {
+		if err := moveNativeWindow(hwnd, target); err != nil {
+			return err
+		}
+		// WM_DPICHANGED or minimum constraints may adjust the native bounds.
+		// Reapply both size and position against the same destination monitor;
+		// never choose another monitor using the newly adjusted coordinates.
+		actual, err := readNativeBounds(hwnd)
+		if err != nil {
+			return err
+		}
+		if windowFits(actual, area) {
+			return nil
+		}
 	}
-	// Minimum size restrictions or WM_DPICHANGED can alter the actual size.
-	actual, err := readNativeBounds(hwnd)
+	return fmt.Errorf("현재 모니터의 작업 영역 안에 창을 배치하지 못했습니다")
+}
+
+func applyNativeBounds(ctx context.Context, hwnd uintptr, target, area windowBounds, dpi, minWidth, minHeight int) error {
+	outer, err := readNativeBounds(hwnd)
 	if err != nil {
 		return err
 	}
-	safe := fitWindowPosition(actual, area)
-	if safe.x != actual.x || safe.y != actual.y {
-		return moveNativeWindow(hwnd, safe, true)
+	fromDPI, err := nativeDPI(hwnd)
+	if err != nil {
+		return err
 	}
-	return nil
+	frameWidth, frameHeight, err := nativeFrameSize(hwnd, outer, fromDPI, dpi)
+	if err != nil {
+		return err
+	}
+	w, h := windowMinimumForArea(area, dpi, frameWidth, frameHeight, minWidth, minHeight)
+	wailsruntime.WindowSetMinSize(ctx, w, h)
+	return placeNativeWindow(hwnd, target, area)
 }
 
 func nativeMaximised(hwnd uintptr) bool {
@@ -141,20 +181,26 @@ func restoreNativeWindow(hwnd uintptr) error {
 	return nil
 }
 
-func restoreNormalWindow(ctx context.Context, hwnd uintptr, previous *normalWindowState) error {
-	area, err := nearestWorkArea(previous.bounds)
-	if err != nil {
-		return err
-	}
+func restoreNormalWindow(ctx context.Context, hwnd uintptr, previous *normalWindowState, visible, area windowBounds, dpi int) error {
+	wasMaximised := nativeMaximised(hwnd)
 	if err := restoreNativeWindow(hwnd); err != nil {
 		return err
 	}
-	wailsruntime.WindowSetMinSize(ctx, normalMinWidth, normalMinHeight)
-	if err := placeNativeWindow(hwnd, previous.bounds, area); err != nil {
+	target := restoredWindowBounds(*previous, visible, area, dpi)
+	if err := applyNativeBounds(ctx, hwnd, target, area, dpi, normalMinWidth, normalMinHeight); err != nil {
+		// Keep the mini UI usable on the same monitor when restoration fails.
+		if rollbackErr := applyNativeBounds(ctx, hwnd, visible, area, dpi, miniMinWidth, normalMinHeight); rollbackErr != nil {
+			return fmt.Errorf("%v; 미니 플레이어 복원 실패: %w", err, rollbackErr)
+		}
+		if wasMaximised {
+			showWindow.Call(hwnd, 3)
+		}
 		return err
 	}
 	if previous.maximised {
-		showWindow.Call(hwnd, 3) // SW_MAXIMIZE
+		// Maximise only after the normal window is contained in the current
+		// monitor, so Windows selects that monitor instead of the old one.
+		showWindow.Call(hwnd, 3)
 	}
 	return nil
 }
@@ -180,27 +226,25 @@ func changeWindowMode(ctx context.Context, enabled bool, sidebarWidth int, previ
 	if err != nil {
 		return nil, err
 	}
-	if !enabled {
-		if err := restoreNormalWindow(ctx, hwnd, previous); err != nil {
-			return nil, err
-		}
-		return nil, nil
-	}
-
+	// Both transitions capture the monitor before any operation that could
+	// restore a maximised window to its old coordinates.
 	visible, err := readNativeBounds(hwnd)
 	if err != nil {
 		return nil, err
 	}
-	area, err := nearestWorkArea(visible)
+	area, err := currentWorkArea(hwnd)
 	if err != nil {
 		return nil, err
 	}
-	if err := getDPIForWindow.Find(); err != nil {
-		return nil, fmt.Errorf("창 DPI 조회 실패: %w", err)
+	dpi, err := nativeDPI(hwnd)
+	if err != nil {
+		return nil, err
 	}
-	dpi, _, err := getDPIForWindow.Call(hwnd)
-	if dpi == 0 {
-		return nil, fmt.Errorf("창 DPI 조회 실패: %w", err)
+	if !enabled {
+		if err := restoreNormalWindow(ctx, hwnd, previous, visible, area, dpi); err != nil {
+			return nil, err
+		}
+		return nil, nil
 	}
 
 	maximised := nativeMaximised(hwnd)
@@ -212,29 +256,28 @@ func changeWindowMode(ctx context.Context, enabled bool, sidebarWidth int, previ
 		if maximised { showWindow.Call(hwnd, 3) }
 		return nil, err
 	}
-	saved := &normalWindowState{bounds: normal, maximised: maximised}
-
-	// Convert CSS client width to physical pixels and account for the native
-	// non-client frame, which is not included in getBoundingClientRect().
-	var client winRect
-	ok, _, callErr := getClientRect.Call(hwnd, uintptr(unsafe.Pointer(&client)))
-	if ok == 0 {
+	normalDPI, err := nativeDPI(hwnd)
+	if err != nil {
 		if maximised { showWindow.Call(hwnd, 3) }
-		return nil, fmt.Errorf("창 내부 크기 확인 실패: %w", callErr)
+		return nil, err
 	}
-	normalDPI, _, _ := getDPIForWindow.Call(hwnd)
-	if normalDPI == 0 { normalDPI = dpi }
-	frameWidth := max(0, normal.width-client.bounds().width)
-	frameWidth = (frameWidth*int(dpi)+int(normalDPI)/2)/int(normalDPI)
-	outerWidth := scaleWindowPixels(miniClientWidth(sidebarWidth), int(dpi)) + frameWidth
-	target := windowBounds{visible.x+visible.width-outerWidth, visible.y, outerWidth, normal.height}
+	saved := &normalWindowState{bounds: normal, maximised: maximised, dpi: normalDPI}
+	frameWidth, _, err := nativeFrameSize(hwnd, normal, normalDPI, dpi)
+	if err != nil {
+		if maximised { showWindow.Call(hwnd, 3) }
+		return nil, err
+	}
+	outerWidth := scaleWindowPixels(miniClientWidth(sidebarWidth), dpi) + frameWidth
+	height := rescaleWindowPixels(normal.height, normalDPI, dpi)
+	target := windowBounds{visible.x+visible.width-outerWidth, visible.y, outerWidth, height}
 
-	wailsruntime.WindowSetMinSize(ctx, miniMinWidth, normalMinHeight)
-	if err := placeNativeWindow(hwnd, target, area); err != nil {
-		// A failed transition must not leave the UI in normal mode with mini bounds.
-		if restoreErr := restoreNormalWindow(ctx, hwnd, saved); restoreErr != nil {
+	if err := applyNativeBounds(ctx, hwnd, target, area, dpi, miniMinWidth, normalMinHeight); err != nil {
+		// Roll back on the captured monitor, not the old pre-maximise monitor.
+		rollback := restoredWindowBounds(*saved, visible, area, dpi)
+		if restoreErr := applyNativeBounds(ctx, hwnd, rollback, area, dpi, normalMinWidth, normalMinHeight); restoreErr != nil {
 			return nil, fmt.Errorf("%v; 원래 창 복원 실패: %w", err, restoreErr)
 		}
+		if maximised { showWindow.Call(hwnd, 3) }
 		return nil, err
 	}
 	return saved, nil
