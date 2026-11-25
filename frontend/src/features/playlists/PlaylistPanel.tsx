@@ -150,8 +150,9 @@ export default function PlaylistPanel({ onPlay, onDownload, revision = 0 }: Prop
 
   return (
     <div className="playlist-layout">
-      <Card title={`내 플레이리스트 (${lists.length})`} className="content-card playlist-sidebar"
-        extra={<Button size="small" type="primary" disabled={actionsDisabled} onClick={() => { setSourceURL(''); setError(''); setImportOpen(true); }}>재생목록 가져오기</Button>}>
+      <Card title={`내 플레이리스트 (${lists.length})`} className="content-card playlist-sidebar">
+        <Button block size="small" type="primary" style={{ marginBottom: 12 }} disabled={actionsDisabled}
+          onClick={() => { setSourceURL(''); setError(''); setImportOpen(true); }}>재생목록 가져오기</Button>
         {loading ? <div className="playlist-loading"><Spin /></div> : null}
         {!loading && !lists.length ? <Empty description="저장된 플레이리스트가 없습니다." /> : null}
         {!loading && lists.map(list => (
