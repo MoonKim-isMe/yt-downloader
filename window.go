@@ -34,6 +34,9 @@ func (a *App) SetMiniPlayer(enabled bool, sidebarWidth int) error {
 		return nil
 	}
 	if enabled {
+		// Anchor to the visible right edge before unmaximising changes the bounds.
+		visibleWidth, _ := runtime.WindowGetSize(ctx)
+		visibleX, visibleY := runtime.WindowGetPosition(ctx)
 		maximised := runtime.WindowIsMaximised(ctx)
 		if maximised {
 			runtime.WindowUnmaximise(ctx)
@@ -44,6 +47,10 @@ func (a *App) SetMiniPlayer(enabled bool, sidebarWidth int) error {
 		sidebarWidth = max(miniMinWidth, min(miniMaxInitialWidth, sidebarWidth))
 		runtime.WindowSetMinSize(ctx, miniMinWidth, normalMinHeight)
 		runtime.WindowSetSize(ctx, sidebarWidth, height)
+		// The sidebar occupies the rightmost part of the original window.
+		// Keep its right edge and top aligned instead of leaving the mini
+		// player at the old navigation column's position.
+		runtime.WindowSetPosition(ctx, visibleX+max(0, visibleWidth-sidebarWidth), visibleY)
 		return nil
 	}
 
