@@ -22,6 +22,8 @@ type App struct {
 	queue        *downloader.Queue
 	settings     settings.AppSettings
 	startupError string
+	windowMu     sync.Mutex
+	miniWindow   *normalWindowState
 }
 
 type Bootstrap struct {
