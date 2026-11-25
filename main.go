@@ -23,11 +23,11 @@ func main() {
 		os.Exit(1)
 	}
 	if err := wails.Run(&options.App{
-		Title:            "YouTube Player & Downloader",
+		Title:            appWindowTitle,
 		Width:            1440,
 		Height:           900,
-		MinWidth:         1100,
-		MinHeight:        700,
+		MinWidth:         normalMinWidth,
+		MinHeight:        normalMinHeight,
 		AssetServer:      &assetserver.Options{Assets: assets},
 		BackgroundColour: &options.RGBA{R: 17, G: 24, B: 39, A: 1},
 		OnStartup:        app.startup,

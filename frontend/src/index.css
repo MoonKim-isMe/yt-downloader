@@ -317,3 +317,21 @@ body { font-family: 'Segoe UI', 'Malgun Gothic', sans-serif; }
 @media (max-width:1200px) {
   .app-layout.is-now-playing .player-current-region .ant-card-body { padding:14px; }
 }
+
+/* Mini player uses the same mounted video and queue, not a second iframe. */
+.player-sidebar-header { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+.player-sidebar-title.ant-typography { margin:0; font-size:16px; font-weight:650; }
+.player-window-actions { display:flex; align-items:center; gap:6px; flex-shrink:0; }
+.player-window-actions .ant-btn { display:inline-flex; align-items:center; gap:4px; height:28px; font-size:13px; box-shadow:none; }
+.player-window-actions svg { display:block; }
+.player-window-actions .player-pin-button.ant-btn { width:28px; min-width:28px; padding:0; justify-content:center; flex-shrink:0; }
+.player-window-error { margin-bottom:10px; }
+.app-layout.is-now-playing .app-header { justify-content:space-between; gap:8px; }
+.app-layout.is-now-playing .player-sidebar-header { display:none; }
+.app-layout.is-now-playing .player-window-error { grid-column:2; grid-row:1; z-index:1; align-self:start; margin:8px 12px; }
+.app-layout.is-mini-player .app-sider,
+.app-layout.is-mini-player .app-header,
+.app-layout.is-mini-player .app-main { display:none; }
+.app-layout.is-mini-player .app-content-layout { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr); }
+.app-layout.is-mini-player .app-player-sidebar { grid-column:1; grid-row:1; border-inline-start:0; padding:12px; }
+.app-layout:not(.is-now-playing) .app-player-sidebar .player-layout { min-height:0; }
