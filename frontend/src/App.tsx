@@ -5,8 +5,7 @@ import SettingsPanel from './features/settings/SettingsPanel';
 import PlayerPanel from './features/player/PlayerPanel';
 import PlaylistPanel from './features/playlists/PlaylistPanel';
 import DownloadPanel from './features/downloads/DownloadPanel';
-import type { DownloadSelection } from './features/downloads/downloadModel';
-import type { QueueVideo } from './features/player/playerModel';
+import type { DownloadSelection, DownloadVideo } from './features/downloads/downloadModel';
 import type { LocalPlaylist, PlaylistPlayRequest } from './features/playlists/playlistModel';
 import { toQueueVideos } from './features/playlists/playlistModel';
 import { getBootstrap, setAlwaysOnTop, setMiniPlayer } from './lib/backend';
@@ -52,7 +51,7 @@ export default function App() {
   const isNowPlaying = section === 'now-playing' && !!bootstrap && !miniPlayer;
 
   const playPlaylist = (playlist: LocalPlaylist, startIndex: number) => {
-    setPlaylistRequest(prev => ({ token: (prev?.token ?? 0) + 1, videos: toQueueVideos(playlist), startIndex }));
+    setPlaylistRequest(prev => ({ token: (prev?.token ?? 0) + 1, videos: toQueueVideos(playlist), playlistId: playlist.id, startIndex }));
   };
 
   const changeMiniPlayer = async (enabled: boolean): Promise<boolean> => {
@@ -108,7 +107,7 @@ export default function App() {
     </div>
   );
 
-  const prepareDownload = async (videos: QueueVideo[]) => {
+  const prepareDownload = async (videos: DownloadVideo[]) => {
     if (miniPlayer && !await changeMiniPlayer(false)) return;
     setDownloadSelection(previous => ({token:(previous?.token ?? 0) + 1,videos}));
     setSection('downloads');
@@ -142,7 +141,7 @@ export default function App() {
                 <div className="player-page-links"><Button onClick={() => setSection('playlists')}>플레이리스트 관리 및 YouTube 목록 가져오기</Button></div>
               </Card>
             ) : null}
-            {bootstrap && section === 'playlists' ? <PlaylistPanel onPlay={playPlaylist} onDownload={prepareDownload} revision={playlistRevision} /> : null}
+            {bootstrap && section === 'playlists' ? <PlaylistPanel onPlay={playPlaylist} onDownload={prepareDownload} revision={playlistRevision} onChanged={() => setPlaylistRevision(value => value + 1)} /> : null}
             {bootstrap && section === 'downloads' ? (
               <DownloadPanel selection={downloadSelection} defaultFolder={bootstrap.settings.downloadDir}
                 concurrentDownloads={bootstrap.settings.concurrentDownloads} />
@@ -157,7 +156,7 @@ export default function App() {
               {windowError ? <Alert type="error" className="player-window-error" showIcon message={windowError} /> : null}
             </> : null}
             {bootstrap ? <PlayerPanel playRequest={playlistRequest} onDownload={prepareDownload}
-              urlTarget={urlTarget} onPlaylistSaved={() => setPlaylistRevision(value => value + 1)} /> : null}
+              urlTarget={urlTarget} playlistRevision={playlistRevision} onPlaylistSaved={() => setPlaylistRevision(value => value + 1)} /> : null}
           </div>
         </Layout>
       </Layout>

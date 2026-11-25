@@ -2,6 +2,7 @@ export type RepeatMode = 'off' | 'one' | 'all';
 export interface QueueVideo { id: string; title: string }
 export interface PlaybackState {
   queue: QueueVideo[];
+  sourcePlaylistId?: number;
   currentIndex: number;
   positionSeconds: number;
   repeatMode: RepeatMode;
@@ -102,4 +103,20 @@ export function formatSeconds(seconds: number): string {
   const m = Math.floor((total % 3600) / 60).toString().padStart(2, '0');
   const s = (total % 60).toString().padStart(2, '0');
   return h ? `${h}:${m}:${s}` : `${m}:${s}`;
+}
+
+/** Match the storage model: ordered, unique video IDs with normalized titles. */
+export function playlistQueueChanged(queue: QueueVideo[], saved: QueueVideo[]): boolean {
+  const seen = new Set<string>();
+  const unique = queue.filter(video => {
+    if (seen.has(video.id)) return false;
+    seen.add(video.id);
+    return true;
+  });
+  return unique.length !== saved.length || unique.some((video, index) =>
+    video.id !== saved[index].id || (video.title.trim() || video.id) !== (saved[index].title.trim() || saved[index].id));
+}
+
+export function linkPlaybackToPlaylist(state: PlaybackState, playlistId: number): PlaybackState {
+  return { ...state, sourcePlaylistId: playlistId };
 }

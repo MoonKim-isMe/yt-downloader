@@ -28,6 +28,7 @@ export interface YouTubePlaylistPreview {
 
 export interface PlaylistPlayRequest {
   token: number;
+  playlistId: number;
   videos: QueueVideo[];
   startIndex: number;
 }

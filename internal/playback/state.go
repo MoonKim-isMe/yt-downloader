@@ -18,6 +18,7 @@ type Video struct {
 
 type State struct {
 	Queue           []Video `json:"queue"`
+	SourcePlaylistID int64  `json:"sourcePlaylistId,omitempty"`
 	CurrentIndex    int     `json:"currentIndex"`
 	PositionSeconds float64 `json:"positionSeconds"`
 	RepeatMode      string  `json:"repeatMode"`
@@ -30,6 +31,9 @@ func Default() State {
 }
 
 func Validate(s State) (State, error) {
+	if s.SourcePlaylistID < 0 {
+		return State{}, fmt.Errorf("연결된 재생목록 ID가 올바르지 않습니다")
+	}
 	if s.Queue == nil {
 		s.Queue = []Video{}
 	}

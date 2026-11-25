@@ -5,8 +5,9 @@ export type VideoFormat = 'mp4' | 'mkv' | 'webm';
 export type DownloadStatus = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
 
 export interface Segment { startSeconds: number; endSeconds: number }
+export interface DownloadVideo extends QueueVideo { playlistName?: string }
 export interface DownloadRequest {
-  videoId: string; title: string; publishDate?: string; profileId?: string;
+  videoId: string; title: string; playlistName?: string; publishDate?: string; profileId?: string;
   mode: DownloadMode; format?: VideoFormat | 'mp3'; outputDir?: string;
   fragments: 1 | 2 | 4 | 8; rateLimitKiB: number; segment?: Segment;
 }
@@ -19,7 +20,7 @@ export interface DownloadTask {
   progress: DownloadProgress; finalPath?: string; error?: string;
   createdAt: string; updatedAt: string; revision: number;
 }
-export interface DownloadSelection { token: number; videos: QueueVideo[] }
+export interface DownloadSelection { token: number; videos: DownloadVideo[] }
 
 export function parseTimestamp(value: string): number {
   const parts = value.trim().split(':');
@@ -40,16 +41,22 @@ export function parseSegment(start: string, end: string): Segment {
   }
   return { startSeconds, endSeconds };
 }
-export function appendUnique(items: QueueVideo[], incoming: QueueVideo[]): QueueVideo[] {
+export function withPlaylistName(videos: QueueVideo[], playlistName?: string): DownloadVideo[] {
+  const name = playlistName?.trim();
+  return videos.map(video => ({ id: video.id, title: video.title, ...(name ? { playlistName: name } : {}) }));
+}
+export function appendUnique(items: DownloadVideo[], incoming: DownloadVideo[]): DownloadVideo[] {
   const added = new Map(items.map(item => [item.id, item]));
   for (const item of incoming) {
     if (!/^[\w-]{11}$/.test(item.id)) throw new Error('유효하지 않은 YouTube 영상 ID가 포함되어 있습니다.');
-    if (!added.has(item.id)) added.set(item.id, item);
+    const existing = added.get(item.id);
+    if (!existing) added.set(item.id, item);
+    else if (!existing.playlistName && item.playlistName) added.set(item.id, { ...existing, playlistName: item.playlistName });
   }
   if (added.size > 500) throw new Error('한 번에 최대 500개 영상만 다운로드할 수 있습니다.');
   return [...added.values()];
 }
-export function buildRequests(items: QueueVideo[], options: {
+export function buildRequests(items: DownloadVideo[], options: {
   mode: DownloadMode; format: VideoFormat; fragments: 1 | 2 | 4 | 8;
   rateLimitKiB: number; segment?: Segment; profileId?: string;
 }): DownloadRequest[] {
@@ -57,10 +64,10 @@ export function buildRequests(items: QueueVideo[], options: {
   if (items.length > 1 && options.segment) throw new Error('구간 다운로드는 한 번에 한 영상만 선택해 주세요.');
   return items.map(item => ({videoId:item.id,title:item.title,mode:options.mode,
     format: options.mode === 'video' ? options.format : 'mp3', fragments:options.fragments,
-    rateLimitKiB:options.rateLimitKiB, ...(options.profileId ? {profileId:options.profileId} : {}), ...(options.segment ? {segment:options.segment} : {})}));
+    rateLimitKiB:options.rateLimitKiB, ...(options.mode === 'mp3' && item.playlistName?.trim() ? {playlistName:item.playlistName.trim()} : {}), ...(options.profileId ? {profileId:options.profileId} : {}), ...(options.segment ? {segment:options.segment} : {})}));
 }
 // Quick downloads use the same defaults as a fresh download options page.
-export function buildQueueDownloadRequests(videos: QueueVideo[], mode: DownloadMode): DownloadRequest[] {
+export function buildQueueDownloadRequests(videos: DownloadVideo[], mode: DownloadMode): DownloadRequest[] {
   return buildRequests(appendUnique([], videos), {
     mode, format: 'mp4', fragments: 2, rateLimitKiB: 0,
   });

@@ -5,11 +5,10 @@ import {
   cancelAllDownloads, cancelDownload, enqueueDownloads, listAuthProfiles, listDownloads, listPlaylists, retryDownload,
 } from '../../lib/backend';
 import { parseYouTubeVideoUrl } from '../player/playerModel';
-import type { QueueVideo } from '../player/playerModel';
 import type { LocalPlaylist } from '../playlists/playlistModel';
 import type { AuthProfile } from '../../types/app';
 import { appendUnique, buildRequests, formatBytes, parseSegment } from './downloadModel';
-import type { DownloadMode, DownloadSelection, DownloadTask, VideoFormat } from './downloadModel';
+import type { DownloadMode, DownloadSelection, DownloadTask, DownloadVideo, VideoFormat } from './downloadModel';
 
 const { Text } = Typography;
 const STATUS: Record<DownloadTask['status'], { text: string; color: string }> = {
@@ -22,7 +21,7 @@ const errorText = (error: unknown) => error instanceof Error ? error.message : S
 export default function DownloadPanel({ selection, defaultFolder, concurrentDownloads }: {
   selection?: DownloadSelection | null; defaultFolder: string; concurrentDownloads: number;
 }) {
-  const [items, setItems] = useState<QueueVideo[]>([]);
+  const [items, setItems] = useState<DownloadVideo[]>([]);
   const [inputURL, setInputURL] = useState('');
   const [playlists, setPlaylists] = useState<LocalPlaylist[]>([]);
   const [selectedPlaylistID, setSelectedPlaylistID] = useState<number | undefined>();
@@ -98,7 +97,7 @@ export default function DownloadPanel({ selection, defaultFolder, concurrentDown
   const appendPlaylist = () => {
     if (!playlist) return;
     const chosen = playlist.items.filter(item => selectedVideoIds.includes(item.videoId));
-    try {setItems(previous => appendUnique(previous,chosen.map(item => ({id:item.videoId,title:item.title}))));setError('');}
+    try {setItems(previous => appendUnique(previous,chosen.map(item => ({id:item.videoId,title:item.title,playlistName:playlist.name}))));setError('');}
     catch (reason) {setError(errorText(reason));}
   };
   const submit = () => void execute(async () => {

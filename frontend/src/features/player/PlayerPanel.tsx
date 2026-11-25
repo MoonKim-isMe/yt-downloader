@@ -2,15 +2,16 @@ import { Alert, Button, Card, Dropdown, Empty, Input, List, Modal, Select, Slide
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-import { createPlaylistFromQueue, enqueueDownloads, getPlaybackState, savePlaybackState } from '../../lib/backend';
+import { createPlaylistFromQueue, enqueueDownloads, getPlaybackState, listPlaylists, savePlaybackState, updatePlaylistFromQueue } from '../../lib/backend';
 import { appendToQueue, canonicalVideoUrl, defaultPlaybackState, formatSeconds, makeShufflePool,
-  moveQueueIndex, nextQueueIndex, parseYouTubeVideoUrl, removeFromQueue, reorderQueue } from './playerModel';
+  moveQueueIndex, nextQueueIndex, parseYouTubeVideoUrl, removeFromQueue, reorderQueue, playlistQueueChanged, linkPlaybackToPlaylist } from './playerModel';
 import type { PlaybackState, QueueVideo, RepeatMode } from './playerModel';
 import YouTubeFrame from './YouTubeFrame';
 import type { FrameHandle } from './YouTubeFrame';
-import type { PlaylistPlayRequest } from '../playlists/playlistModel';
-import { buildQueueDownloadRequests } from '../downloads/downloadModel';
-import type { DownloadMode } from '../downloads/downloadModel';
+import { toQueueVideos } from '../playlists/playlistModel';
+import type { LocalPlaylist, PlaylistPlayRequest } from '../playlists/playlistModel';
+import { buildQueueDownloadRequests, withPlaylistName } from '../downloads/downloadModel';
+import type { DownloadMode, DownloadVideo } from '../downloads/downloadModel';
 
 const { Text } = Typography;
 
@@ -40,7 +41,7 @@ const REPEAT_OPTIONS: { label: string; value: RepeatMode }[] = [
   { label: '전체 반복', value: 'all' },
 ];
 
-export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlaylistSaved }: { playRequest?: PlaylistPlayRequest | null; onDownload?: (videos: QueueVideo[]) => void; urlTarget: HTMLDivElement | null; onPlaylistSaved: () => void }) {
+export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlaylistSaved, playlistRevision = 0 }: { playRequest?: PlaylistPlayRequest | null; onDownload?: (videos: DownloadVideo[]) => void; urlTarget: HTMLDivElement | null; onPlaylistSaved: () => void; playlistRevision?: number }) {
   const [state, setState] = useState<PlaybackState>(defaultPlaybackState);
   const [hydrated, setHydrated] = useState(false);
   const [url, setUrl] = useState('');
@@ -50,6 +51,10 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
   const [saveError, setSaveError] = useState('');
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
+  const [sourcePlaylist, setSourcePlaylist] = useState<LocalPlaylist | null>(null);
+  const [sourceError, setSourceError] = useState('');
+  const [updateError, setUpdateError] = useState('');
+  const queueSession = useRef(0);
   const [batchDownloading, setBatchDownloading] = useState(false);
   const [batchDownloadError, setBatchDownloadError] = useState('');
   const batchDownloadingRef = useRef(false);
@@ -101,13 +106,16 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
     return () => { disposed = true; };
   }, [update]);
 
-  // Loading a saved list replaces only the temporary queue; playlist contents remain independent.
+  // Keep the queue independent until the user explicitly saves to its linked local list.
   useEffect(() => {
     if (!hydrated || !playRequest || handledRequestRef.current === playRequest.token || !playRequest.videos.length) return;
     handledRequestRef.current = playRequest.token;
+    queueSession.current++;
+    setSaveVideos(null);
+    setUpdateError('');
     const previous = stateRef.current;
     const next: PlaybackState = {
-      ...previous, queue: playRequest.videos,
+      ...previous, queue: playRequest.videos, sourcePlaylistId: playRequest.playlistId,
       currentIndex: Math.max(0, Math.min(playRequest.startIndex, playRequest.videos.length - 1)),
       positionSeconds: 0,
     };
@@ -119,6 +127,27 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
     setStatus(-1); setCurrentTime(0); setDuration(0); setPlayerError('');
     update(next);
   }, [hydrated, playRequest, update]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const id = state.sourcePlaylistId;
+    setSourceError('');
+    if (!id) {
+      setSourcePlaylist(null);
+      return;
+    }
+    let disposed = false;
+    listPlaylists().then(lists => {
+      if (disposed || stateRef.current.sourcePlaylistId !== id) return;
+      const source = lists.find(item => item.id === id) ?? null;
+      setSourcePlaylist(source);
+      // A removed local playlist becomes an independent queue; never write to another ID.
+      if (!source) update({ ...stateRef.current, sourcePlaylistId: undefined });
+    }).catch(error => {
+      if (!disposed) setSourceError(error instanceof Error ? error.message : String(error));
+    });
+    return () => { disposed = true; };
+  }, [hydrated, state.sourcePlaylistId, playlistRevision, update]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -275,31 +304,83 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
     playerRef.current?.setVolume(volume);
   };
 
-  const saveQueue = async () => {
-    if (!saveVideos?.length || !saveName.trim() || savingRef.current) return;
+  const linked = !!state.sourcePlaylistId;
+  const activeSource = sourcePlaylist?.id === state.sourcePlaylistId ? sourcePlaylist : null;
+  const changed = !!activeSource && playlistQueueChanged(state.queue, toQueueVideos(activeSource));
+
+  const saveExistingQueue = async () => {
+    const id = stateRef.current.sourcePlaylistId;
+    if (!id || !activeSource || !changed || savingRef.current) return;
+    const session = queueSession.current;
+    const videos = stateRef.current.queue.map(video => ({ ...video }));
     savingRef.current = true;
     setSaving(true);
-    setSaveError('');
+    setUpdateError('');
     try {
-      const saved = await createPlaylistFromQueue(saveName.trim(), saveVideos);
-      setSaveVideos(null);
+      const saved = await updatePlaylistFromQueue(id, videos);
+      if (session === queueSession.current && stateRef.current.sourcePlaylistId === id) setSourcePlaylist(saved);
       onPlaylistSaved();
-      message.success(`재생목록 '${saved.name}'에 영상 ${saved.items.length}개를 저장했습니다.`);
+      message.success(`재생목록 '${saved.name}'을 업데이트했습니다.`);
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : String(error));
+      if (session === queueSession.current) setUpdateError(error instanceof Error ? error.message : String(error));
     } finally {
       savingRef.current = false;
       setSaving(false);
     }
   };
 
+  const openSaveAs = () => {
+    if (savingRef.current || !stateRef.current.queue.length) return;
+    setSaveName(''); setSaveError(''); setSaveVideos(stateRef.current.queue.map(video => ({ ...video })));
+  };
+
+  const saveQueue = async () => {
+    if (!saveVideos?.length || !saveName.trim() || savingRef.current) return;
+    const session = queueSession.current;
+    savingRef.current = true;
+    setSaving(true);
+    setSaveError('');
+    try {
+      const saved = await createPlaylistFromQueue(saveName.trim(), saveVideos);
+      if (session === queueSession.current) {
+        const next = linkPlaybackToPlaylist(stateRef.current, saved.id);
+        setSourcePlaylist(saved);
+        update(next);
+        queueSave(next);
+        setSaveVideos(null);
+        setUpdateError('');
+      }
+      onPlaylistSaved();
+      message.success(`재생목록 '${saved.name}'에 영상 ${saved.items.length}개를 저장했습니다.`);
+    } catch (error) {
+      if (session === queueSession.current) setSaveError(error instanceof Error ? error.message : String(error));
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  };
+
+  // Resolve the actual linked list, not the currently selected list in the sidebar.
+  const resolveDownloadVideos = async (videos: QueueVideo[], playlistId?: number) => {
+    const name = playlistId ? (await listPlaylists()).find(list => list.id === playlistId)?.name : undefined;
+    return withPlaylistName(videos, name);
+  };
+  const downloadVideo = async (video: QueueVideo) => {
+    try {
+      onDownload?.(await resolveDownloadVideos([video], stateRef.current.sourcePlaylistId));
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : String(error));
+    }
+  };
   const downloadQueue = async (mode: DownloadMode) => {
     if (!hydratedRef.current || batchDownloadingRef.current || !stateRef.current.queue.length) return;
     batchDownloadingRef.current = true;
     setBatchDownloading(true);
     setBatchDownloadError('');
     try {
-      const requests = buildQueueDownloadRequests(stateRef.current.queue, mode);
+      const { queue, sourcePlaylistId } = stateRef.current;
+      const videos = mode === 'mp3' ? await resolveDownloadVideos(queue, sourcePlaylistId) : queue;
+      const requests = buildQueueDownloadRequests(videos, mode);
       const tasks = await enqueueDownloads(requests);
       message.success(`${mode === 'video' ? 'VOD' : 'MP3'} 다운로드 ${tasks.length}개를 등록했습니다. 다운로드 메뉴에서 확인할 수 있습니다.`);
     } catch (error) {
@@ -336,7 +417,7 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
               </div>
               <div className="player-video-details">
                 <Text strong className="player-video-title">{current.title === current.id ? `영상 ${current.id}` : current.title}</Text>
-                <Space wrap><Button size="small" onClick={() => onDownload?.([current])}>이 영상 다운로드</Button><a href={canonicalVideoUrl(current.id)} target="_blank" rel="noreferrer">YouTube에서 보기</a></Space>
+                <Space wrap><Button size="small" onClick={() => void downloadVideo(current)}>이 영상 다운로드</Button><a href={canonicalVideoUrl(current.id)} target="_blank" rel="noreferrer">YouTube에서 보기</a></Space>
               </div>
               <div className="player-timeline">
                 <Text type="secondary">{formatSeconds(currentTime)}</Text>
@@ -384,14 +465,22 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
                 </svg>
               </Button>
             </Dropdown>
-            <Button size="small" type="text" className="player-queue-save" disabled={!hydrated || !state.queue.length} onClick={() => {
-              setSaveName(''); setSaveError(''); setSaveVideos(stateRef.current.queue.map(video => ({...video})));
-            }}>목록 저장</Button>
-            <Button size="small" type="text" className="player-queue-clear" disabled={!state.queue.length} onClick={() => {
-            update({ ...stateRef.current, queue: [], currentIndex: -1, positionSeconds: 0 });
-            historyRef.current = []; shufflePoolRef.current = [];
-            setReady(false); setPlayerError(''); setStatus(-1);
-          }}>전체 비우기</Button></Space>}>
+            <Button size="small" type="text" className="player-queue-save"
+              disabled={!hydrated || saving || (linked ? !changed || !!sourceError : !state.queue.length)}
+              onClick={() => linked ? void saveExistingQueue() : openSaveAs()}>목록 저장</Button>
+            {linked ? <Button size="small" type="text" className="player-queue-save-as"
+              disabled={!hydrated || saving || !state.queue.length} onClick={openSaveAs}>새 목록으로 저장</Button>
+            : <Button size="small" type="text" className="player-queue-clear" disabled={!state.queue.length || saving} onClick={() => {
+              queueSession.current++;
+              update({ ...stateRef.current, queue: [], currentIndex: -1, positionSeconds: 0 });
+              historyRef.current = []; shufflePoolRef.current = [];
+              setReady(false); setPlayerError(''); setStatus(-1);
+            }}>전체 비우기</Button>}</Space>}>
+          {linked ? <div className="player-queue-source">
+            <Text strong ellipsis={{ tooltip: activeSource?.name }}>{activeSource?.name ?? '저장된 재생목록'}</Text>
+            {changed ? <Text type="secondary" className="player-queue-unsaved">저장되지 않은 변경사항</Text> : null}
+          </div> : null}
+          {sourceError || updateError ? <Alert className="player-queue-batch-error" type="error" showIcon message={sourceError || updateError} /> : null}
           {batchDownloadError ? <Alert className="player-queue-batch-error" type="error" showIcon closable message={batchDownloadError} onClose={() => setBatchDownloadError('')} /> : null}
           <div className="player-modes" role="group" aria-label="재생목록 재생 설정">
             <div className="player-repeat-control">
@@ -452,7 +541,7 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
                   </div>
                   <div className="player-queue-item-actions">
                     <Button type="text" size="small" className="player-queue-action" icon={<PlaybackIcon name="download" />}
-                      title="다운로드" aria-label={`${title} 다운로드`} onClick={() => onDownload?.([video])} />
+                      title="다운로드" aria-label={`${title} 다운로드`} onClick={() => void downloadVideo(video)} />
                     <Button type="text" size="small" danger className="player-queue-action" icon={<PlaybackIcon name="remove" />}
                       title="제거" aria-label={`${title} 제거`} onClick={() => remove(index)} />
                   </div>
@@ -461,7 +550,7 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
             }} />
         </Card>
       </aside>
-      <Modal title="현재 재생목록 저장" open={saveVideos !== null} okText="새 목록 저장" cancelText="취소"
+      <Modal title="새 목록으로 저장" open={saveVideos !== null} okText="저장" cancelText="취소"
         onCancel={() => { if (!savingRef.current) setSaveVideos(null); }}
         onOk={() => void saveQueue()} confirmLoading={saving} closable={!saving} maskClosable={!saving}
         cancelButtonProps={{disabled:saving}} okButtonProps={{disabled:!saveName.trim() || saving}}>

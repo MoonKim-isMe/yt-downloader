@@ -131,10 +131,10 @@ func executeOnce(tools Tools) Runner {
 			if title == "" {
 				title = r.Title
 			}
-			if date == "" {
+			if date == "" || date == "NA" {
 				date = r.PublishDate
 			}
-			if err := ApplyMP3Metadata(ctx, tools.FFmpeg, finalPath, title, date); err != nil {
+			if err := ApplyMP3Metadata(ctx, tools.FFmpeg, finalPath, title, r.PlaylistName, date); err != nil {
 				return Result{FinalPath: finalPath}, fmt.Errorf("MP3 파일은 저장했지만 메타데이터 기록에 실패했습니다: %w", err)
 			}
 		}

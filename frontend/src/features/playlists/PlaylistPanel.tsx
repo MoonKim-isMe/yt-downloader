@@ -7,18 +7,18 @@ import {
   reorderPlaylist, saveSelectedPlaylistId,
 } from '../../lib/backend';
 import { parseYouTubeVideoUrl } from '../player/playerModel';
-import type { QueueVideo } from '../player/playerModel';
+import type { DownloadVideo } from '../downloads/downloadModel';
 import type { LocalPlaylist, YouTubePlaylistPreview } from './playlistModel';
 import { comparePlaylistSource, reorderItemIds } from './playlistModel';
 
 const { Text, Title } = Typography;
 
-type Props = { revision?: number; onPlay: (playlist: LocalPlaylist, index: number) => void; onDownload?: (videos: QueueVideo[]) => void };
+type Props = { revision?: number; onChanged?: () => void; onPlay: (playlist: LocalPlaylist, index: number) => void; onDownload?: (videos: DownloadVideo[]) => void };
 type EditorMode = 'rename' | null;
 
 function errorText(error: unknown) { return error instanceof Error ? error.message : String(error); }
 
-export default function PlaylistPanel({ onPlay, onDownload, revision = 0 }: Props) {
+export default function PlaylistPanel({ onPlay, onDownload, revision = 0, onChanged }: Props) {
   const [lists, setLists] = useState<LocalPlaylist[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
@@ -68,6 +68,7 @@ export default function PlaylistPanel({ onPlay, onDownload, revision = 0 }: Prop
     setBusy(true); setError('');
     try {
       await operation();
+      onChanged?.();
       if (successMessage) message.success(successMessage);
     } catch (reason) { setError(errorText(reason)); }
     finally { setBusy(false); }
@@ -181,7 +182,7 @@ export default function PlaylistPanel({ onPlay, onDownload, revision = 0 }: Prop
             <div className="playlist-heading-row">
               <Text type="secondary" className="playlist-detail-count">영상 {selected.items.length}개</Text>
               <div className="playlist-batch-actions">
-                <Button size="small" disabled={!selected.items.length || actionsDisabled} onClick={() => onDownload?.(selected.items.map(item => ({id:item.videoId,title:item.title})))}>전체 다운로드</Button>
+                <Button size="small" disabled={!selected.items.length || actionsDisabled} onClick={() => onDownload?.(selected.items.map(item => ({id:item.videoId,title:item.title,playlistName:selected.name})))}>전체 다운로드</Button>
                 <Button size="small" type="primary" disabled={!selected.items.length || actionsDisabled} onClick={() => onPlay(selected, 0)}>전체 재생</Button>
               </div>
             </div>
@@ -231,7 +232,7 @@ export default function PlaylistPanel({ onPlay, onDownload, revision = 0 }: Prop
                         onClick={() => onPlay(selected, index)} />
                       <Button type="text" size="small" className="playlist-video-action" title="다운로드" aria-label={`${title} 다운로드`}
                         icon={<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" /></svg>}
-                        onClick={() => onDownload?.([{id:item.videoId,title:item.title}])} />
+                        onClick={() => onDownload?.([{id:item.videoId,title:item.title,playlistName:selected.name}])} />
                       <Button type="text" size="small" danger className="playlist-video-action" title="제거" aria-label={`${title} 제거`} disabled={actionsDisabled}
                         icon={<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>}
                         onClick={() => void removeVideo(item.id)} />

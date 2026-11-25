@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parseYouTubeVideoUrl, appendToQueue, removeFromQueue, nextQueueIndex,
-  makeShufflePool, defaultPlaybackState, formatSeconds, reorderQueue, moveQueueIndex,
+  makeShufflePool, defaultPlaybackState, formatSeconds, reorderQueue, moveQueueIndex, playlistQueueChanged, linkPlaybackToPlaylist,
 } from '../src/features/player/playerModel.ts';
 
 const id = 'dQw4w9WgXcQ';
@@ -82,4 +82,25 @@ test('queue reorder remaps shuffle pool and history by position', () => {
   assert.deepEqual([0, 1, 2, 3].map(i => moveQueueIndex(i, 0, 3)), [3, 0, 1, 2]);
   assert.deepEqual([0, 1, 2, 3].map(i => moveQueueIndex(i, 3, 0)), [1, 2, 3, 0]);
   assert.equal(moveQueueIndex(-1, 3, 0), -1);
+});
+
+test('linked queue detects additions, removals and ordering but ignores playback settings', () => {
+  const a = { id, title: 'first' };
+  const b = { id: 'M7lc1UVf-VE', title: 'second' };
+  const baseline = [a,b];
+  assert.equal(playlistQueueChanged([a,b], baseline), false);
+  assert.equal(playlistQueueChanged([b,a], baseline), true);
+  assert.equal(playlistQueueChanged([a], baseline), true);
+  assert.equal(playlistQueueChanged([a,b,a], baseline), false);
+  assert.equal(playlistQueueChanged([{...a,title:'new'},b], baseline), true);
+  assert.equal(playlistQueueChanged([], baseline), true);
+  const state = linkPlaybackToPlaylist({...defaultPlaybackState,queue:baseline,currentIndex:1,positionSeconds:25}, 11);
+  const fork = linkPlaybackToPlaylist(state, 22);
+  assert.equal(state.sourcePlaylistId, 11);
+  assert.equal(fork.sourcePlaylistId, 22);
+  assert.deepEqual(fork.queue, state.queue);
+  assert.equal(fork.currentIndex, 1);
+  assert.equal(fork.positionSeconds, 25);
+  assert.equal(reorderQueue(fork,1,0).sourcePlaylistId, 22);
+  assert.equal(removeFromQueue(fork,1).sourcePlaylistId, 22);
 });
