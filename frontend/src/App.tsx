@@ -1,5 +1,5 @@
 import { Alert, Button, Card, ConfigProvider, Layout, Menu, Spin, Typography, theme } from 'antd';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import SettingsPanel from './features/settings/SettingsPanel';
 import PlayerPanel from './features/player/PlayerPanel';
@@ -9,7 +9,7 @@ import type { DownloadSelection } from './features/downloads/downloadModel';
 import type { QueueVideo } from './features/player/playerModel';
 import type { LocalPlaylist, PlaylistPlayRequest } from './features/playlists/playlistModel';
 import { toQueueVideos } from './features/playlists/playlistModel';
-import { getBootstrap } from './lib/backend';
+import { getBootstrap, setAlwaysOnTop, setMiniPlayer } from './lib/backend';
 import type { Bootstrap } from './types/app';
 
 const { Header, Sider, Content } = Layout;
@@ -31,6 +31,12 @@ export default function App() {
   const [downloadSelection, setDownloadSelection] = useState<DownloadSelection | null>(null);
   const [urlTarget, setUrlTarget] = useState<HTMLDivElement | null>(null);
   const [playlistRevision, setPlaylistRevision] = useState(0);
+  const [miniPlayer, setMiniPlayerMode] = useState(false);
+  const [alwaysOnTop, setPinned] = useState(false);
+  const [windowBusy, setWindowBusy] = useState(false);
+  const [windowError, setWindowError] = useState('');
+  const windowBusyRef = useRef(false);
+  const sidebarRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let disposed = false;
@@ -43,20 +49,74 @@ export default function App() {
   const systemDark = typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches;
   const isDark = scheme === 'dark' || (scheme === 'system' && systemDark);
   const selection = sections.find(item => item.key === section) ?? sections[0];
-  const isNowPlaying = section === 'now-playing' && !!bootstrap;
+  const isNowPlaying = section === 'now-playing' && !!bootstrap && !miniPlayer;
 
   const playPlaylist = (playlist: LocalPlaylist, startIndex: number) => {
     setPlaylistRequest(prev => ({ token: (prev?.token ?? 0) + 1, videos: toQueueVideos(playlist), startIndex }));
   };
 
-  const prepareDownload = (videos: QueueVideo[]) => {
+  const changeMiniPlayer = async (enabled: boolean): Promise<boolean> => {
+    if (windowBusyRef.current) return false;
+    if (enabled === miniPlayer) return true;
+    windowBusyRef.current = true;
+    setWindowBusy(true);
+    setWindowError('');
+    try {
+      // The dedicated now-playing page lays out the queue directly in the grid.
+      const sidebar = sidebarRef.current;
+      const width = Math.round((isNowPlaying
+        ? sidebar?.querySelector('.player-queue-region')?.getBoundingClientRect().width
+        : sidebar?.getBoundingClientRect().width) || 400);
+      await setMiniPlayer(enabled, width);
+      setMiniPlayerMode(enabled);
+      return true;
+    } catch (cause) {
+      setWindowError(cause instanceof Error ? cause.message : String(cause));
+      return false;
+    } finally {
+      windowBusyRef.current = false;
+      setWindowBusy(false);
+    }
+  };
+
+  const togglePinned = async () => {
+    if (windowBusyRef.current) return;
+    windowBusyRef.current = true;
+    setWindowBusy(true);
+    setWindowError('');
+    try {
+      await setAlwaysOnTop(!alwaysOnTop);
+      setPinned(!alwaysOnTop);
+    } catch (cause) {
+      setWindowError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      windowBusyRef.current = false;
+      setWindowBusy(false);
+    }
+  };
+
+  const windowActions = (
+    <div className="player-window-actions">
+      <Button size="small" type={alwaysOnTop ? 'primary' : 'default'} disabled={windowBusy}
+        aria-pressed={alwaysOnTop} title="다른 창보다 항상 위에 표시" onClick={() => void togglePinned()}
+        icon={<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m16 3 5 5-3 2-2 5-3 3-7-7 3-3 5-2 2-3ZM9 15l-6 6" /></svg>}>항상 위</Button>
+      <Button size="small" disabled={windowBusy} aria-pressed={miniPlayer}
+        onClick={() => void changeMiniPlayer(!miniPlayer)}
+        icon={<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><rect x="12" y="11" width="6" height="6" rx="1"/></svg>}>
+        {miniPlayer ? '기본 모드' : '미니 플레이어'}
+      </Button>
+    </div>
+  );
+
+  const prepareDownload = async (videos: QueueVideo[]) => {
+    if (miniPlayer && !await changeMiniPlayer(false)) return;
     setDownloadSelection(previous => ({token:(previous?.token ?? 0) + 1,videos}));
     setSection('downloads');
   };
 
   return (
     <ConfigProvider theme={{algorithm:isDark ? theme.darkAlgorithm:theme.defaultAlgorithm,token:{fontSize:14,borderRadius:8,colorPrimary:'#4a72cb'}}}>
-      <Layout className={`app-layout ${isDark ? 'theme-dark' : 'theme-light'}${isNowPlaying ? ' is-now-playing' : ''}`}>
+      <Layout className={`app-layout ${isDark ? 'theme-dark' : 'theme-light'}${isNowPlaying ? ' is-now-playing' : ''}${miniPlayer ? ' is-mini-player' : ''}`}>
         <Sider width={236} className="app-sider" theme={isDark?'dark':'light'}>
           <div className="app-brand"><span className="app-brand-mark">YT</span><span>YouTube Player</span></div>
           <Menu mode="inline" selectedKeys={[section]} items={sections.map(x=>({key:x.key,label:x.label}))}
@@ -66,6 +126,7 @@ export default function App() {
         <Layout className="app-content-layout">
           <Header className="app-header">
             <div><Title level={4} className="app-heading">{selection.label}</Title><Text type="secondary">{selection.caption}</Text></div>
+            {isNowPlaying ? windowActions : null}
           </Header>
           <Content className="app-main">
             {error ? <Alert type="error" showIcon message="애플리케이션 초기화 실패" description={error} /> : null}
@@ -87,7 +148,14 @@ export default function App() {
                 concurrentDownloads={bootstrap.settings.concurrentDownloads} />
             ) : null}
           </Content>
-          <div className="app-player-sidebar">
+          <div className="app-player-sidebar" ref={sidebarRef}>
+            {bootstrap ? <>
+              <div className="player-sidebar-header">
+                <Title level={5} className="player-sidebar-title">현재 재생 중</Title>
+                {windowActions}
+              </div>
+              {windowError ? <Alert type="error" className="player-window-error" showIcon message={windowError} /> : null}
+            </> : null}
             {bootstrap ? <PlayerPanel playRequest={playlistRequest} onDownload={prepareDownload}
               urlTarget={urlTarget} onPlaylistSaved={() => setPlaylistRevision(value => value + 1)} /> : null}
           </div>

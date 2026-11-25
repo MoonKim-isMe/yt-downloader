@@ -5,6 +5,8 @@ import type { AppSettings, AuthProfile, Bootstrap, ToolchainStatus } from '../ty
 
 type AppBindings = {
   GetBootstrap(): Promise<Bootstrap>;
+  SetMiniPlayer(enabled: boolean, sidebarWidth: number): Promise<void>;
+  SetAlwaysOnTop(enabled: boolean): Promise<void>;
   ListAuthProfiles(): Promise<AuthProfile[]>;
   CreateAuthProfile(name: string, kind: string, cookiesFile: string, browser: string): Promise<AuthProfile>;
   DeleteAuthProfile(id: string): Promise<void>;
@@ -48,6 +50,8 @@ function bindings(): AppBindings {
 }
 
 export const getBootstrap = () => bindings().GetBootstrap();
+export const setMiniPlayer = (enabled: boolean, sidebarWidth: number) => bindings().SetMiniPlayer(enabled, sidebarWidth);
+export const setAlwaysOnTop = (enabled: boolean) => bindings().SetAlwaysOnTop(enabled);
 export const listAuthProfiles = () => bindings().ListAuthProfiles();
 export const createAuthProfile = (name: string, kind: string, cookiesFile = '', browser = '') =>
   bindings().CreateAuthProfile(name, kind, cookiesFile, browser);
