@@ -150,18 +150,23 @@ export default function PlaylistPanel({ onPlay, onDownload, revision = 0 }: Prop
 
   return (
     <div className="playlist-layout">
-      <Card title={`내 플레이리스트 (${lists.length})`} className="content-card playlist-sidebar">
-        <Button block size="small" type="primary" style={{ marginBottom: 12 }} disabled={actionsDisabled}
+      <Card title={<div className="playlist-sidebar-heading">내 플레이리스트 <span className="playlist-sidebar-count">{lists.length}</span></div>} className="content-card playlist-sidebar">
+        <Button block className="playlist-import-button" disabled={actionsDisabled}
           onClick={() => { setSourceURL(''); setError(''); setImportOpen(true); }}>재생목록 가져오기</Button>
         {loading ? <div className="playlist-loading"><Spin /></div> : null}
-        {!loading && !lists.length ? <Empty description="저장된 플레이리스트가 없습니다." /> : null}
-        {!loading && lists.map(list => (
-          <button type="button" key={list.id} className={`playlist-select ${selectedId === list.id ? 'active' : ''}`}
-            onClick={() => select(list.id)}>
-            <span className="playlist-select-title">{list.name}</span>
-            <span className="playlist-select-meta">{list.items.length}개 영상 {list.sourceId ? '· YouTube 가져옴' : ''}</span>
-          </button>
-        ))}
+        {!loading && !lists.length ? (
+          <Empty className="playlist-sidebar-empty" image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description={<Text type="secondary">저장된 재생목록이 없습니다.</Text>} />
+        ) : null}
+        {!loading && lists.length > 0 ? <div className="playlist-select-list">
+          {lists.map(list => (
+            <button type="button" key={list.id} className={`playlist-select ${selectedId === list.id ? 'active' : ''}`}
+              aria-pressed={selectedId === list.id} onClick={() => select(list.id)}>
+              <span className="playlist-select-title" title={list.name}>{list.name}</span>
+              <span className="playlist-select-meta">{list.items.length}개 영상 {list.sourceId ? '· YouTube 가져옴' : ''}</span>
+            </button>
+          ))}
+        </div> : null}
       </Card>
       <div className="playlist-details">
         {error && !importOpen ? <Alert showIcon type="error" message="작업을 완료하지 못했습니다" description={error} closable onClose={() => setError('')} /> : null}
@@ -206,7 +211,12 @@ export default function PlaylistPanel({ onPlay, onDownload, revision = 0 }: Prop
                 </List.Item>
               )} />
           </Card>
-        ) : <Card className="content-card"><Empty description="왼쪽에서 재생목록을 가져오거나 저장된 목록을 선택해 주세요." /></Card>}
+        ) : <Card className="content-card playlist-details-placeholder">
+          <div className="playlist-details-empty">
+            <Text strong>{loading ? '재생목록을 불러오는 중입니다' : '재생목록을 선택해 주세요'}</Text>
+            {!loading ? <Text type="secondary">왼쪽에서 저장된 재생목록을 선택하거나 새 재생목록을 가져올 수 있습니다.</Text> : null}
+          </div>
+        </Card>}
       </div>
 
       <Modal title="YouTube 재생목록 가져오기" open={importOpen} okText="분석" cancelText="취소"
