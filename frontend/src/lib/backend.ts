@@ -3,7 +3,29 @@ import type { PlaybackState, QueueVideo } from '../features/player/playerModel';
 import type { LocalPlaylist, YouTubePlaylistPreview } from '../features/playlists/playlistModel';
 import type { AppSettings, AuthProfile, Bootstrap, ToolchainStatus } from '../types/app';
 
+export interface RemotePlaylist {
+  id: string;
+  name: string;
+  privacy: string;
+  containsVideo: boolean;
+}
+export interface RemotePlaylists {
+  account: string;
+  accountIndex: string;
+  playlists: RemotePlaylist[];
+}
+export interface RemoteCopyResult {
+  total: number;
+  added: number;
+  skipped: number;
+  remaining: number;
+  error?: string;
+}
+
 type AppBindings = {
+  ListRemotePlaylists(profileId: string, videoId: string, accountIndex: string): Promise<RemotePlaylists>;
+  CopyRemotePlaylistVideos(profileId: string, accountIndex: string, account: string, targetId: string, videos: string[]): Promise<RemoteCopyResult>;
+  CancelRemotePlaylistCopy(): Promise<void>;
   GetBootstrap(): Promise<Bootstrap>;
   SetMiniPlayer(enabled: boolean, sidebarWidth: number): Promise<void>;
   SetAlwaysOnTop(enabled: boolean): Promise<void>;
@@ -84,3 +106,8 @@ export const listDownloads = () => bindings().ListDownloads();
 export const cancelDownload = (id: string) => bindings().CancelDownload(id);
 export const cancelAllDownloads = () => bindings().CancelAllDownloads();
 export const retryDownload = (id: string) => bindings().RetryDownload(id);
+
+export const listRemotePlaylists = (profileId: string, videoId: string, accountIndex: string) => bindings().ListRemotePlaylists(profileId, videoId, accountIndex);
+export const copyRemotePlaylistVideos = (profileId: string, accountIndex: string, account: string, targetId: string, videos: string[]) =>
+  bindings().CopyRemotePlaylistVideos(profileId, accountIndex, account, targetId, videos);
+export const cancelRemotePlaylistCopy = () => bindings().CancelRemotePlaylistCopy();

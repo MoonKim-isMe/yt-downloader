@@ -9,6 +9,7 @@ import {
 import { parseYouTubeVideoUrl } from '../player/playerModel';
 import type { DownloadVideo } from '../downloads/downloadModel';
 import type { LocalPlaylist, YouTubePlaylistPreview } from './playlistModel';
+import RemotePlaylistExport from './RemotePlaylistExport';
 import { comparePlaylistSource, reorderItemIds } from './playlistModel';
 
 const { Text, Title } = Typography;
@@ -19,6 +20,7 @@ type EditorMode = 'rename' | null;
 function errorText(error: unknown) { return error instanceof Error ? error.message : String(error); }
 
 export default function PlaylistPanel({ onPlay, onDownload, revision = 0, onChanged }: Props) {
+  const [exportSource, setExportSource] = useState<LocalPlaylist | null>(null);
   const [lists, setLists] = useState<LocalPlaylist[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
@@ -182,6 +184,7 @@ export default function PlaylistPanel({ onPlay, onDownload, revision = 0, onChan
             <div className="playlist-heading-row">
               <Text type="secondary" className="playlist-detail-count">영상 {selected.items.length}개</Text>
               <div className="playlist-batch-actions">
+                <Button size="small" disabled={!selected.items.length || actionsDisabled} onClick={() => setExportSource(selected)}>YouTube로 내보내기</Button>
                 <Button size="small" disabled={!selected.items.length || actionsDisabled} onClick={() => onDownload?.(selected.items.map(item => ({id:item.videoId,title:item.title,playlistName:selected.name})))}>전체 다운로드</Button>
                 <Button size="small" type="primary" disabled={!selected.items.length || actionsDisabled} onClick={() => onPlay(selected, 0)}>전체 재생</Button>
               </div>
@@ -249,6 +252,7 @@ export default function PlaylistPanel({ onPlay, onDownload, revision = 0, onChan
         </Card>}
       </div>
 
+      {exportSource ? <RemotePlaylistExport source={exportSource} onClose={() => setExportSource(null)} /> : null}
       <Modal title="YouTube 재생목록 가져오기" open={importOpen} okText="분석" cancelText="취소"
         confirmLoading={analyzing} closable={!analyzing} maskClosable={!analyzing}
         cancelButtonProps={{disabled:analyzing}} okButtonProps={{disabled:!sourceURL.trim() || actionsDisabled}}

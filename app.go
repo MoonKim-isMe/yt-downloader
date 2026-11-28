@@ -24,6 +24,8 @@ type App struct {
 	startupError string
 	windowMu     sync.Mutex
 	miniWindow   *normalWindowState
+	remoteCopyMu sync.Mutex
+	remoteCopyCancel context.CancelFunc
 }
 
 type Bootstrap struct {
