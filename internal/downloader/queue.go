@@ -12,6 +12,7 @@ import (
 // persistence can reject stale progress events written out of order.
 type Queue struct {
 	mu            sync.Mutex
+	notifyMu      sync.Mutex // Serializes persistence callbacks with history deletion.
 	tasks         map[string]*Task
 	requests      map[string]Request
 	order         []string
@@ -233,6 +234,43 @@ func (q *Queue) CancelAll() int {
 	}
 	return len(ids)
 }
+// RemoveCompleted deletes only completed history. Persist the deletion first;
+// if it fails, retain all in-memory state. No downloaded files are touched.
+// The persistence callback must not call back into the queue.
+func (q *Queue) RemoveCompleted(persist func([]string) error) ([]string, error) {
+	q.notifyMu.Lock()
+	defer q.notifyMu.Unlock()
+	q.mu.Lock()
+	defer q.mu.Unlock()
+
+	removed := make([]string, 0)
+	for _, id := range q.order {
+		if t := q.tasks[id]; t != nil && t.Status == "completed" {
+			removed = append(removed, id)
+		}
+	}
+	if len(removed) == 0 {
+		return removed, nil
+	}
+	if persist == nil {
+		return nil, errors.New("다운로드 이력 저장소가 준비되지 않았습니다")
+	}
+	if err := persist(removed); err != nil {
+		return nil, err
+	}
+	order := q.order[:0]
+	for _, id := range q.order {
+		if t := q.tasks[id]; t != nil && t.Status == "completed" {
+			delete(q.tasks, id)
+			delete(q.requests, id)
+		} else {
+			order = append(order, id)
+		}
+	}
+	q.order = order
+	return removed, nil
+}
+
 func (q *Queue) RemoveFinished() []string {
 	q.mu.Lock()
 	defer q.mu.Unlock()
@@ -267,7 +305,17 @@ func (q *Queue) Close() {
 	q.wg.Wait()
 }
 func (q *Queue) notify(t Task) {
-	if q.onUpdate != nil {
+	if q.onUpdate == nil {
+		return
+	}
+	// A completion/progress notification can be delayed until after history
+	// deletion. Serialize it with deletion and ignore IDs no longer in the queue.
+	q.notifyMu.Lock()
+	defer q.notifyMu.Unlock()
+	q.mu.Lock()
+	_, exists := q.tasks[t.ID]
+	q.mu.Unlock()
+	if exists {
 		q.onUpdate(t)
 	}
 }

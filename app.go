@@ -386,6 +386,15 @@ func (a *App) ListDownloads() ([]downloader.Task, error) {
 	}
 	return queue.List(), nil
 }
+func (a *App) ClearCompletedDownloads() ([]string, error) {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	if a.queue == nil || a.db == nil {
+		return nil, fmt.Errorf("다운로드 관리자가 초기화되지 않았습니다")
+	}
+	return a.queue.RemoveCompleted(a.db.DeleteDownloadTasks)
+}
+
 func (a *App) CancelDownload(id string) error {
 	a.mu.RLock()
 	queue := a.queue

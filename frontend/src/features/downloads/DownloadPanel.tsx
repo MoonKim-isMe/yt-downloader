@@ -1,8 +1,8 @@
-import { Alert, Button, Card, Checkbox, Empty, Input, List, Progress, Select, Space, Tag, Typography, message } from 'antd';
+import { Alert, Button, Card, Checkbox, Empty, Input, List, Popconfirm, Progress, Select, Space, Tag, Typography, message } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
-  cancelAllDownloads, cancelDownload, enqueueDownloads, listDownloads, listPlaylists, retryDownload,
+  cancelAllDownloads, cancelDownload, clearCompletedDownloads, enqueueDownloads, listDownloads, listPlaylists, retryDownload,
 } from '../../lib/backend';
 import { parseYouTubeVideoUrl } from '../player/playerModel';
 import type { LocalPlaylist } from '../playlists/playlistModel';
@@ -31,6 +31,7 @@ export default function DownloadPanel({ selection, authenticationEnabled }: {
   const [start, setStart] = useState('00:00');
   const [end, setEnd] = useState('01:00');
   const [tasks, setTasks] = useState<DownloadTask[]>([]);
+  const removedTaskIds = useRef(new Set<string>());
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -44,7 +45,7 @@ export default function DownloadPanel({ selection, authenticationEnabled }: {
 
   const refresh = useCallback(async () => {
     const list = await listDownloads();
-    setTasks(list);
+    setTasks(list.filter(task => !removedTaskIds.current.has(task.id)));
   }, []);
 
   useEffect(() => {
@@ -52,13 +53,13 @@ export default function DownloadPanel({ selection, authenticationEnabled }: {
     setLoading(true);
     Promise.all([listDownloads(), listPlaylists()]).then(([jobs, lists]) => {
       if (!alive) return;
-      setTasks(jobs);setPlaylists(lists);
+      setTasks(jobs.filter(task => !removedTaskIds.current.has(task.id)));setPlaylists(lists);
       if (lists.length) setSelectedPlaylistID(lists[0].id);
     }).catch(reason => { if (alive) setError(errorText(reason)); })
       .finally(() => {if (alive) setLoading(false);});
     const events = (window as Window & {runtime?: {EventsOn?: (name: string, callback: (task: DownloadTask) => void) => (() => void)}}).runtime;
     const cancelEvents = events?.EventsOn?.('download:task', (incoming: DownloadTask) => {
-      if (!alive || !incoming?.id) return;
+      if (!alive || !incoming?.id || removedTaskIds.current.has(incoming.id)) return;
       setTasks(prev => {
         const current = prev.find(t => t.id === incoming.id);
         if (current && current.revision > incoming.revision) return prev;
@@ -85,6 +86,13 @@ export default function DownloadPanel({ selection, authenticationEnabled }: {
     catch (reason) {setError(errorText(reason));}
     finally {setBusy(false);}
   };
+  const clearCompleted = () => void execute(async () => {
+    const ids = await clearCompletedDownloads();
+    for (const id of ids) removedTaskIds.current.add(id);
+    setTasks(previous => previous.filter(task => !removedTaskIds.current.has(task.id)));
+    message.success(`완료된 다운로드 이력 ${ids.length}개를 삭제했습니다.`);
+    await refresh();
+  });
   const addURL = () => {
     try {setItems(previous => appendUnique(previous,[parseYouTubeVideoUrl(inputURL)]));setInputURL('');setError('');}
     catch (reason) {setError(errorText(reason));}
@@ -166,6 +174,10 @@ export default function DownloadPanel({ selection, authenticationEnabled }: {
     <Card className="content-card" title="다운로드 작업 및 이력"
       extra={<Space wrap><Tag>대기 {count.queued}</Tag><Tag color="processing">진행 {count.running}</Tag><Tag color="success">완료 {count.completed}</Tag><Tag color="error">실패 {count.failed}</Tag>
         <Button size="small" loading={loading} onClick={() => void refresh().catch(reason => setError(errorText(reason)))}>새로고침</Button>
+        <Popconfirm title="완료된 다운로드 이력을 삭제하시겠습니까?" description="다운로드한 파일은 삭제하지 않습니다."
+          okText="삭제" cancelText="취소" disabled={busy || count.completed===0} onConfirm={clearCompleted}>
+          <Button size="small" disabled={busy || count.completed===0}>완료 목록 삭제</Button>
+        </Popconfirm>
         <Button size="small" danger disabled={busy||count.queued+count.running===0} onClick={() => void execute(async () => {await cancelAllDownloads();await refresh();},'대기 및 진행 중인 작업을 취소했습니다.')}>전체 취소</Button></Space>}>
       <List dataSource={tasks} pagination={{pageSize:12,showSizeChanger:false}} locale={{emptyText:'다운로드 이력이 없습니다.'}} renderItem={task => <List.Item key={task.id} className="download-task-row" actions={[
         ...(['running','queued'].includes(task.status) ? [<Button key="cancel" size="small" danger disabled={busy} onClick={() => void execute(async()=>{await cancelDownload(task.id);await refresh();})}>취소</Button>] : []),
