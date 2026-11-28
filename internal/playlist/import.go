@@ -6,9 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os/exec"
 	"strings"
 	"time"
+
+	"github.com/MoonKim-isMe/yt-downloader/internal/process"
 )
 
 const maxJSONBytes = 10 << 20
@@ -97,7 +98,7 @@ func ExtractPreviewWithCookies(parent context.Context, ytDLP, deno, rawURL, cook
 		return Preview{}, err
 	}
 	if ytDLP == "" {
-		return Preview{}, fmt.Errorf("yt-dlp가 준비되지 않았습니다. 설정에서 도구 상태를 확인해 주세요")
+		return Preview{}, fmt.Errorf("yt-dlp가 준비되지 않았습니다. 앱을 다시 실행하거나 최신 배포 파일을 확인해 주세요")
 	}
 	ctx, cancel := context.WithTimeout(parent, 2*time.Minute)
 	defer cancel()
@@ -109,7 +110,7 @@ func ExtractPreviewWithCookies(parent context.Context, ytDLP, deno, rawURL, cook
 		args = append(args, "--cookies", cookiesFile)
 	}
 	args = append(args, "--", canonical)
-	command := exec.CommandContext(ctx, ytDLP, args...)
+	command := process.CommandContext(ctx, ytDLP, args...)
 	out := &limitedBuffer{limit: maxJSONBytes}
 	stderr := &limitedBuffer{limit: 4096}
 	command.Stdout = out

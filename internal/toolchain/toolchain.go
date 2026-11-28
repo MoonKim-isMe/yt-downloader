@@ -9,6 +9,8 @@ import (
 	"runtime"
 	"strings"
 	"time"
+
+	"github.com/MoonKim-isMe/yt-downloader/internal/process"
 )
 
 type ToolStatus struct {
@@ -68,7 +70,7 @@ func inspect(parent context.Context, managedDir, name, versionFlag string) ToolS
 			continue
 		}
 		ctx, cancel := context.WithTimeout(parent, 7*time.Second)
-		cmd := exec.CommandContext(ctx, candidate.path, versionFlag)
+		cmd := process.CommandContext(ctx, candidate.path, versionFlag)
 		out, err := cmd.CombinedOutput()
 		cancel()
 		if err != nil {

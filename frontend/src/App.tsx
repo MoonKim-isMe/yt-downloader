@@ -21,7 +21,7 @@ const sections: {key:Section,label:string,caption:string}[] = [
   {key:'playlists',label:'플레이리스트',caption:'로컬 재생목록 관리'},
   {key:'downloads',label:'다운로드',caption:'다운로드 작업 및 이력'},
   {key:'authentication',label:'YouTube 인증',caption:'cookies.txt 인증 설정'},
-  {key:'settings',label:'설정',caption:'앱 및 도구 관리'},
+  {key:'settings',label:'설정',caption:'앱 설정 및 로컬 데이터'},
 ];
 
 export default function App() {

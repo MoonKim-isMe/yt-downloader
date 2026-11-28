@@ -67,7 +67,7 @@ func (a *App) startup(ctx context.Context) {
 		func(jobCtx context.Context, request downloader.Request, report func(downloader.Progress)) (downloader.Result, error) {
 			tools := toolchain.InspectAll(jobCtx)
 			if !tools.YTDLP.Available || !tools.FFmpeg.Available || !tools.FFprobe.Available || !tools.Deno.Available {
-				return downloader.Result{}, fmt.Errorf("다운로드 도구가 준비되지 않았습니다. 설정에서 도구 상태를 확인해 주세요")
+				return downloader.Result{}, fmt.Errorf("다운로드 도구가 준비되지 않았습니다. 앱을 다시 실행하거나 최신 배포 파일을 확인해 주세요")
 			}
 			var profile *auth.Profile
 			if request.ProfileID != "" {
@@ -321,7 +321,7 @@ func (a *App) PreviewYouTubePlaylist(rawURL string) (playlist.Preview, error) {
 	}
 	tools := toolchain.InspectAll(ctx)
 	if !tools.YTDLP.Available {
-		return playlist.Preview{}, fmt.Errorf("yt-dlp가 준비되지 않았습니다. 설정 메뉴에서 실행 도구를 확인해 주세요")
+		return playlist.Preview{}, fmt.Errorf("yt-dlp가 준비되지 않았습니다. 앱을 다시 실행하거나 최신 배포 파일을 확인해 주세요")
 	}
 	deno := ""
 	if tools.Deno.Available {
