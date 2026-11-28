@@ -10,6 +10,7 @@ import { parseYouTubeVideoUrl } from '../player/playerModel';
 import type { DownloadVideo } from '../downloads/downloadModel';
 import type { LocalPlaylist, YouTubePlaylistPreview } from './playlistModel';
 import RemotePlaylistExport from './RemotePlaylistExport';
+import AccountIndexLabel from './AccountIndexLabel';
 import { comparePlaylistSource, reorderItemIds } from './playlistModel';
 
 const { Text, Title } = Typography;
@@ -31,6 +32,7 @@ export default function PlaylistPanel({ onPlay, onDownload, revision = 0, onChan
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [videoURL, setVideoURL] = useState('');
   const [sourceURL, setSourceURL] = useState('');
+  const [accountIndex, setAccountIndex] = useState('');
   const [importOpen, setImportOpen] = useState(false);
   const [preview, setPreview] = useState<YouTubePlaylistPreview | null>(null);
   const [reviewOpen, setReviewOpen] = useState(false);
@@ -126,7 +128,7 @@ export default function PlaylistPanel({ onPlay, onDownload, revision = 0, onChan
     if (!value.trim() || busy || analyzing) return;
     setAnalyzing(true); setError('');
     try {
-      const info = await previewYouTubePlaylist(value);
+      const info = await previewYouTubePlaylist(value, authenticationEnabled ? accountIndex.trim() : '');
       setPreview(info);
       setImportOpen(false);
       setReviewOpen(true);
@@ -157,7 +159,7 @@ export default function PlaylistPanel({ onPlay, onDownload, revision = 0, onChan
     <div className="playlist-layout">
       <Card title={<div className="playlist-sidebar-heading">내 플레이리스트 <span className="playlist-sidebar-count">{lists.length}</span></div>} className="content-card playlist-sidebar">
         <Button block className="playlist-import-button" disabled={actionsDisabled}
-          onClick={() => { setSourceURL(''); setError(''); setImportOpen(true); }}>재생목록 가져오기</Button>
+          onClick={() => { setSourceURL(''); setAccountIndex(''); setError(''); setImportOpen(true); }}>재생목록 가져오기</Button>
         {loading ? <div className="playlist-loading"><Spin /></div> : null}
         {!loading && !lists.length ? (
           <Empty className="playlist-sidebar-empty" image={Empty.PRESENTED_IMAGE_SIMPLE}
@@ -262,6 +264,12 @@ export default function PlaylistPanel({ onPlay, onDownload, revision = 0, onChan
         onOk={() => void analyze(sourceURL)}>
         <Text type="secondary" className="playlist-import-note">{authenticationEnabled ? '인증된 계정이 접근할 수 있는 YouTube 재생목록의 영상 정보를 가져옵니다.' : '공개 YouTube 재생목록의 영상 정보를 가져옵니다.'} 영상 파일을 다운로드하지 않습니다.</Text>
         <div className="download-authentication-row playlist-import-authentication"><Text>인증 상태</Text><Tag color={authenticationEnabled ? 'success' : 'default'}>{authenticationEnabled ? '인증 사용' : '인증 미사용'}</Tag></div>
+        {authenticationEnabled ? <div className="playlist-import-account">
+          <AccountIndexLabel />
+          <Input aria-label="Google 로그인 계정 인덱스" value={accountIndex} maxLength={2} inputMode="numeric"
+            placeholder="자동 감지 (복수 계정일 때 0, 1, 2...)" disabled={actionsDisabled}
+            onChange={event => setAccountIndex(event.target.value.replace(/[^0-9]/g, ''))} />
+        </div> : null}
         <Input value={sourceURL} placeholder="https://www.youtube.com/playlist?list=..." aria-label="YouTube 재생목록 URL"
           disabled={actionsDisabled} onChange={event => setSourceURL(event.target.value)} onPressEnter={() => void analyze(sourceURL)} />
         {error ? <Alert className="playlist-review-alert" showIcon type="error" message={error} /> : null}

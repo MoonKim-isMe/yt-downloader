@@ -51,7 +51,7 @@ type AppBindings = {
   ReorderPlaylist(id: number, itemIds: number[]): Promise<LocalPlaylist>;
   LoadSelectedPlaylistID(): Promise<number>;
   SaveSelectedPlaylistID(id: number): Promise<void>;
-  PreviewYouTubePlaylist(url: string): Promise<YouTubePlaylistPreview>;
+  PreviewYouTubePlaylist(url: string, accountIndex: string): Promise<YouTubePlaylistPreview>;
   ImportYouTubePlaylist(preview: YouTubePlaylistPreview): Promise<LocalPlaylist>;
   GetPlaybackState(): Promise<PlaybackState>;
   SavePlaybackState(state: PlaybackState): Promise<void>;
@@ -100,7 +100,7 @@ export const removePlaylistVideo = (id: number, itemId: number) => bindings().Re
 export const reorderPlaylist = (id: number, itemIds: number[]) => bindings().ReorderPlaylist(id, itemIds);
 export const loadSelectedPlaylistId = () => bindings().LoadSelectedPlaylistID();
 export const saveSelectedPlaylistId = (id: number) => bindings().SaveSelectedPlaylistID(id);
-export const previewYouTubePlaylist = (url: string) => bindings().PreviewYouTubePlaylist(url);
+export const previewYouTubePlaylist = (url: string, accountIndex = '') => bindings().PreviewYouTubePlaylist(url, accountIndex);
 export const importYouTubePlaylist = (preview: YouTubePlaylistPreview) => bindings().ImportYouTubePlaylist(preview);
 
 export const enqueueDownloads = (items: DownloadRequest[]) => bindings().EnqueueDownloads(items);
