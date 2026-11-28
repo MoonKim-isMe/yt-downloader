@@ -1,7 +1,7 @@
 import type { DownloadRequest, DownloadTask } from '../features/downloads/downloadModel';
 import type { PlaybackState, QueueVideo } from '../features/player/playerModel';
 import type { LocalPlaylist, YouTubePlaylistPreview } from '../features/playlists/playlistModel';
-import type { AppSettings, AuthProfile, Bootstrap, ToolchainStatus } from '../types/app';
+import type { AppSettings, AuthenticationSettings, AuthProfile, Bootstrap, ToolchainStatus } from '../types/app';
 
 export interface RemotePlaylist {
   id: string;
@@ -23,8 +23,10 @@ export interface RemoteCopyResult {
 }
 
 type AppBindings = {
-  ListRemotePlaylists(profileId: string, videoId: string, accountIndex: string): Promise<RemotePlaylists>;
-  CopyRemotePlaylistVideos(profileId: string, accountIndex: string, account: string, targetId: string, videos: string[]): Promise<RemoteCopyResult>;
+  GetAuthenticationSettings(): Promise<AuthenticationSettings>;
+  UpdateAuthenticationSettings(value: AuthenticationSettings): Promise<AuthenticationSettings>;
+  ListRemotePlaylists(videoId: string, accountIndex: string): Promise<RemotePlaylists>;
+  CopyRemotePlaylistVideos(accountIndex: string, account: string, targetId: string, videos: string[]): Promise<RemoteCopyResult>;
   CancelRemotePlaylistCopy(): Promise<void>;
   GetBootstrap(): Promise<Bootstrap>;
   SetMiniPlayer(enabled: boolean, sidebarWidth: number): Promise<void>;
@@ -107,7 +109,9 @@ export const cancelDownload = (id: string) => bindings().CancelDownload(id);
 export const cancelAllDownloads = () => bindings().CancelAllDownloads();
 export const retryDownload = (id: string) => bindings().RetryDownload(id);
 
-export const listRemotePlaylists = (profileId: string, videoId: string, accountIndex: string) => bindings().ListRemotePlaylists(profileId, videoId, accountIndex);
-export const copyRemotePlaylistVideos = (profileId: string, accountIndex: string, account: string, targetId: string, videos: string[]) =>
-  bindings().CopyRemotePlaylistVideos(profileId, accountIndex, account, targetId, videos);
+export const getAuthenticationSettings = () => bindings().GetAuthenticationSettings();
+export const updateAuthenticationSettings = (value: AuthenticationSettings) => bindings().UpdateAuthenticationSettings(value);
+export const listRemotePlaylists = (videoId: string, accountIndex: string) => bindings().ListRemotePlaylists(videoId, accountIndex);
+export const copyRemotePlaylistVideos = (accountIndex: string, account: string, targetId: string, videos: string[]) =>
+  bindings().CopyRemotePlaylistVideos(accountIndex, account, targetId, videos);
 export const cancelRemotePlaylistCopy = () => bindings().CancelRemotePlaylistCopy();

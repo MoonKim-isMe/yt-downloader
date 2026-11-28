@@ -70,15 +70,14 @@ func (a *App) startup(ctx context.Context) {
 				return downloader.Result{}, fmt.Errorf("다운로드 도구가 준비되지 않았습니다. 설정에서 도구 상태를 확인해 주세요")
 			}
 			var profile *auth.Profile
-            if request.ProfileID != "" {
-                a.mu.RLock()
-                db := a.db
-                a.mu.RUnlock()
-                if db == nil { return downloader.Result{}, &downloader.Failure{Code:"auth",Message:"인증 프로필 데이터베이스가 준비되지 않았습니다"} }
-                item, err := db.GetAuthProfile(request.ProfileID)
-                if err != nil { return downloader.Result{}, &downloader.Failure{Code:"auth",Message:"선택한 인증 프로필이 삭제되었거나 존재하지 않습니다"} }
-                profile = &item
-            }
+			if request.ProfileID != "" {
+				a.mu.RLock()
+				authentication := a.settings.Authentication
+				a.mu.RUnlock()
+				item,err := configuredYouTubeProfile(authentication)
+				if err != nil { return downloader.Result{}, &downloader.Failure{Code:"auth",Message:err.Error()} }
+				profile = &item
+			}
             return downloader.Execute(downloader.Tools{YTDLP: tools.YTDLP.Path, Deno: tools.Deno.Path,
                 FFmpeg: tools.FFmpeg.Path, FFprobe: tools.FFprobe.Path, AuthProfile: profile})(jobCtx, request, report)
 		},
@@ -127,12 +126,14 @@ func (a *App) GetToolchainStatus() toolchain.ToolchainStatus {
 }
 
 func (a *App) SaveSettings(value settings.AppSettings) (settings.AppSettings, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	// General settings must never overwrite separately saved authentication.
+	value.Authentication = a.settings.Authentication
 	validated, err := settings.Validate(value)
 	if err != nil {
 		return settings.AppSettings{}, err
 	}
-	a.mu.Lock()
-	defer a.mu.Unlock()
 	if a.db == nil {
 		return settings.AppSettings{}, fmt.Errorf("로컬 데이터베이스에 연결되지 않았습니다")
 	}
@@ -343,20 +344,18 @@ func (a *App) EnqueueDownloads(items []downloader.Request) ([]downloader.Task, e
 	a.mu.RLock()
 	queue := a.queue
 	dir := a.settings.DownloadDir
+	authentication := a.settings.Authentication
 	a.mu.RUnlock()
 	if queue == nil {
 		return nil, fmt.Errorf("다운로드 관리자가 초기화되지 않았습니다")
 	}
+	if authentication.Enabled {
+		if _,err := configuredYouTubeProfile(authentication); err != nil { return nil,err }
+	}
 	for i := range items {
-        if items[i].ProfileID != "" {
-            a.mu.RLock()
-            db := a.db
-            a.mu.RUnlock()
-            if db == nil { return nil, fmt.Errorf("로컬 데이터베이스에 연결되지 않았습니다") }
-            if _, err := db.GetAuthProfile(items[i].ProfileID); err != nil {
-                return nil, fmt.Errorf("%d번째 영상의 인증 프로필이 없습니다", i+1)
-            }
-        }
+		// The global ON/OFF setting, not a frontend profile ID, determines new jobs.
+		items[i].ProfileID = ""
+		if authentication.Enabled { items[i].ProfileID = globalYouTubeAuthID }
 		items[i].OutputDir = dir
 	}
 	return queue.Enqueue(items)

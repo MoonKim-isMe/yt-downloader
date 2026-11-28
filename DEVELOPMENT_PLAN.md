@@ -175,6 +175,10 @@
 - [ ] **YTP-508** HAR get_panel 기반 내 재생목록 조회 및 edit_playlist 단일 영상 추가 — 원본 순서·중복 제외·부분 결과·오류/제한 시 중단 및 안전한 재실행 구현; 실제 API 동작 확인 대기
 - [ ] **YTP-509** 로컬 플레이리스트 내보내기 모달 — 인증 프로필·대상 선택·진행률·작업 중단 UI 연결; Windows 실기 및 전체 빌드 검증 대기
 
+### Unit E: 단일 YouTube 인증 설정
+
+- [ ] **YTP-510** 설정 카드 단일 열 및 항목별 가로 배치, 별도 YouTube 인증 메뉴·상태 태그·cookies.txt 선택·ON/OFF 즉시 저장, 다운로드와 재생목록 내보내기에 공통 적용; Windows 실기 및 통합 검증 대기
+
 ## Phase 6 — 테스트 및 배포 (미착수)
 
 - [ ] **YTP-601** Go 테스트
@@ -258,3 +262,7 @@
 - 2026-11-28 YTP-507~509: 첨부 HAR의 get_panel 및 edit_playlist 성공 요청 구조를 기반으로 실험적 YouTube 계정 재생목록 내보내기 구현. 다중 actions 및 attestation 재현은 미검증이므로 미사용. 쿠키 값은 로컬 메모리에서만 처리하고 원본 HAR 및 실제 인증값 미포함. 실제 계정 인증, 전체 Go/TypeScript 빌드 및 Windows 검증 대기; CI 수동 실행하지 않음.
 
 - 2026-11-28 YTP-507~509 검증: 원격 remote.go/remote_test.go Git blob SHA와 일치하는 소스로 Go 1.23.2의 독립 패키지 테스트(기존 영상/목록 ID 검증과 500개 제한 정의를 복제) 3건 통과. 첨부 HAR 실제 응답을 로컬에서만 사용한 조회 7개 파싱·추가 성공 판정 테스트, 클라이언트 설정 파싱 테스트 통과. Go vet 통과. 전체 저장소는 GitHub 직접 접근 DNS 실패 및 Go 1.25 요구로 통합 빌드 미검증. 실제 쿠키 인증 및 API 수정 요청은 실행하지 않음.
+
+- 2026-11-28 YTP-510: chzzk-video-downloader의 AuthenticationDrawer 파일 선택/ON·OFF 즉시 저장 및 상태 표시 패턴을 참고하여 YouTube 인증을 별도 메뉴로 분리. 일반 설정은 단일 열/가로 폼. SQLite 기존 app_settings JSON에 인증 사용 여부·파일 경로만 추가(기본 OFF, 기존 설정과 호환); 기존 프로필 데이터 삭제 없음. 신규 다운로드는 공통 설정으로 인증 여부를 결정하며 기존 인증 요청은 실행 시 현재 단일 파일 설정을 사용(OFF면 인증 요청 실패, 실행 중 다운로드는 변경 없음). 재생목록 내보내기에서 프로필 선택 제거, 서버 측 ON/OFF 재검사. 실제 계정·Windows 및 통합 빌드 검증 대기. CI 수동 실행하지 않음.
+
+- 2026-11-28 YTP-510 검증: 원격 Git blob SHA 일치 확인한 internal/settings/settings.go 및 authentication_test.go를 Go 1.23.2 독립 패키지에서 실행하여 인증 경로/ON·OFF 검증 및 기존 JSON 호환성 테스트 2건 통과, go vet 통과. 변경 UI·바인딩·백엔드 연결부 정적 확인. 전체 저장소 직접 복제는 GitHub DNS 제한으로 불가, Go 1.25 요구 및 Windows Wails 실행/TypeScript 통합 빌드/실제 쿠키 인증 미검증.

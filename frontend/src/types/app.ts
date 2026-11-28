@@ -9,7 +9,13 @@ export interface AuthProfile {
   createdAt: string;
 }
 
+export interface AuthenticationSettings {
+  enabled: boolean;
+  cookiesFilePath: string;
+}
+
 export interface AppSettings {
+  authentication?: AuthenticationSettings;
   theme: ThemeMode;
   downloadDir: string;
   concurrentDownloads: number;

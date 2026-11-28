@@ -1,7 +1,8 @@
-import { Alert, Button, Card, ConfigProvider, Layout, Menu, Spin, Typography, theme } from 'antd';
+import { Alert, Button, Card, ConfigProvider, Layout, Menu, Spin, Tag, Typography, theme } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 
 import SettingsPanel from './features/settings/SettingsPanel';
+import AuthenticationPanel from './features/authentication/AuthenticationPanel';
 import PlayerPanel from './features/player/PlayerPanel';
 import PlaylistPanel from './features/playlists/PlaylistPanel';
 import DownloadPanel from './features/downloads/DownloadPanel';
@@ -13,12 +14,13 @@ import type { Bootstrap } from './types/app';
 
 const { Header, Sider, Content } = Layout;
 const { Title, Text } = Typography;
-type Section = 'player' | 'now-playing' | 'playlists' | 'downloads' | 'settings';
+type Section = 'player' | 'now-playing' | 'playlists' | 'downloads' | 'settings' | 'authentication';
 const sections: {key:Section,label:string,caption:string}[] = [
   {key:'now-playing',label:'현재 재생 중',caption:'현재 영상 및 재생목록'},
   {key:'player',label:'플레이어',caption:'YouTube 영상 재생'},
   {key:'playlists',label:'플레이리스트',caption:'로컬 재생목록 관리'},
   {key:'downloads',label:'다운로드',caption:'다운로드 작업 및 이력'},
+  {key:'authentication',label:'YouTube 인증',caption:'cookies.txt 인증 설정'},
   {key:'settings',label:'설정',caption:'앱 및 도구 관리'},
 ];
 
@@ -118,7 +120,7 @@ export default function App() {
       <Layout className={`app-layout ${isDark ? 'theme-dark' : 'theme-light'}${isNowPlaying ? ' is-now-playing' : ''}${miniPlayer ? ' is-mini-player' : ''}`}>
         <Sider width={236} className="app-sider" theme={isDark?'dark':'light'}>
           <div className="app-brand"><span className="app-brand-mark">YT</span><span>YouTube Player</span></div>
-          <Menu mode="inline" selectedKeys={[section]} items={sections.map(x=>({key:x.key,label:x.label}))}
+          <Menu mode="inline" selectedKeys={[section]} items={sections.map(x=>({key:x.key,label:x.key==='authentication' ? <span className="authentication-menu-label"><span>{x.label}</span><Tag color={bootstrap?.settings.authentication?.enabled ? 'success' : 'default'}>{bootstrap?.settings.authentication?.enabled ? 'ON' : 'OFF'}</Tag></span> : x.label}))}
             onClick={({key}) => setSection(key as Section)} />
           <div className="sider-version">Wails v2 · {bootstrap?.version ?? '0.1.0'}</div>
         </Sider>
@@ -134,6 +136,10 @@ export default function App() {
             {bootstrap && section === 'settings' ? (
               <SettingsPanel bootstrap={bootstrap} onSaved={settings => setBootstrap(current => current ? {...current,settings}:current)} />
             ) : null}
+            {bootstrap && section === 'authentication' ? (
+              <AuthenticationPanel value={bootstrap.settings.authentication ?? {enabled:false,cookiesFilePath:''}}
+                onSaved={authentication => setBootstrap(current => current ? {...current,settings:{...current.settings,authentication}} : current)} />
+            ) : null}
             {bootstrap && section === 'player' ? (
               <Card className="content-card" title="YouTube 영상 추가">
                 <div ref={setUrlTarget} />
@@ -144,7 +150,7 @@ export default function App() {
             {bootstrap && section === 'playlists' ? <PlaylistPanel onPlay={playPlaylist} onDownload={prepareDownload} revision={playlistRevision} onChanged={() => setPlaylistRevision(value => value + 1)} /> : null}
             {bootstrap && section === 'downloads' ? (
               <DownloadPanel selection={downloadSelection} defaultFolder={bootstrap.settings.downloadDir}
-                concurrentDownloads={bootstrap.settings.concurrentDownloads} />
+                concurrentDownloads={bootstrap.settings.concurrentDownloads} authenticationEnabled={!!bootstrap.settings.authentication?.enabled} />
             ) : null}
           </Content>
           <div className="app-player-sidebar" ref={sidebarRef}>

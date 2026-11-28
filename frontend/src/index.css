@@ -14,7 +14,7 @@ body { font-family: 'Segoe UI', 'Malgun Gothic', sans-serif; }
 .theme-light {background:#f5f6f9;}
 .theme-dark {background:#11161f;}
 .app-content-layout {background:transparent!important;}
-.settings-grid {display:grid;grid-template-columns:minmax(320px,1fr) minmax(320px,1fr);gap:20px;align-items:start;}
+ .settings-grid {display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start;}
 .content-card {min-width:0;}
 .full-width {width:100%;}
 .tool-row {display:flex;align-items:start;justify-content:space-between;gap:12px;}
@@ -344,3 +344,14 @@ body { font-family: 'Segoe UI', 'Malgun Gothic', sans-serif; }
 
 /* Direct URL playback belongs to the current player card, not the queue. */
 .player-direct-url-control { margin-bottom:12px; }
+
+/* General settings and dedicated YouTube authentication */
+.authentication-menu-label {display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;}
+.authentication-menu-label .ant-tag,.download-authentication-row .ant-tag {margin-inline-end:0;line-height:20px;font-size:12px;}
+.settings-inline-form .ant-form-item {margin-bottom:14px;}
+.settings-save-row {display:flex;justify-content:flex-end;}
+.authentication-setting-row {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid rgba(130,140,160,.16);}
+.authentication-file-row {align-items:flex-start;flex-direction:column;gap:8px;}
+.authentication-help-list {margin:6px 0 0;padding-inline-start:18px;line-height:1.65;}
+.download-authentication-row {display:flex;align-items:center;justify-content:space-between;gap:8px;}
+@container (max-width:420px) {.settings-inline-form .ant-form-item-row {flex-direction:column;} .settings-inline-form .ant-form-item-label {flex:none!important;text-align:start;}}
