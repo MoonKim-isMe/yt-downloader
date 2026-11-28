@@ -119,7 +119,7 @@ export default function App() {
     <ConfigProvider theme={{algorithm:isDark ? theme.darkAlgorithm:theme.defaultAlgorithm,token:{fontSize:14,borderRadius:8,colorPrimary:'#4a72cb'}}}>
       <Layout className={`app-layout ${isDark ? 'theme-dark' : 'theme-light'}${isNowPlaying ? ' is-now-playing' : ''}${miniPlayer ? ' is-mini-player' : ''}`}>
         <Sider width={236} className="app-sider" theme={isDark?'dark':'light'}>
-          <div className="app-brand"><span className="app-brand-mark">YT</span><span>YouTube Player</span></div>
+          <div className="app-brand"><span className="app-brand-mark">Y</span><span>YouTube Player</span></div>
           <Menu mode="inline" selectedKeys={[section]} items={sections.map(x=>({key:x.key,label:x.key==='authentication' ? <span className="authentication-menu-label"><span>{x.label}</span><Tag color={bootstrap?.settings.authentication?.enabled ? 'success' : 'default'}>{bootstrap?.settings.authentication?.enabled ? 'ON' : 'OFF'}</Tag></span> : x.label}))}
             onClick={({key}) => setSection(key as Section)} />
           <div className="sider-version">Wails v2 · {bootstrap?.version ?? '0.1.0'}</div>
