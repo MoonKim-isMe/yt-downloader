@@ -40,3 +40,12 @@ func TestRetryWithTransferOptions(t *testing.T) {
 		t.Fatal("runner did not start")
 	}
 }
+
+func TestNewDownloadUsesGlobalVODFormat(t *testing.T) {
+	options := TransferOptions{VODOutputFormat: "webm", Fragments: 4}
+	video := Request{Mode: "video", Format: "mp4"}
+	if got := options.ApplyNew(video); got.Format != "webm" || got.Fragments != 4 { t.Fatalf("new VOD: %+v", got) }
+	if got := options.Apply(video); got.Format != "mp4" { t.Fatalf("retry changed format: %+v", got) }
+	audio := Request{Mode: "mp3", Format: "mp3", PlaylistName: "Album"}
+	if got := options.ApplyNew(audio); got.Format != "mp3" || got.PlaylistName != "Album" { t.Fatalf("MP3: %+v", got) }
+}

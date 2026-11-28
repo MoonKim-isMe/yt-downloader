@@ -7,7 +7,7 @@ import {
 import { parseYouTubeVideoUrl } from '../player/playerModel';
 import type { LocalPlaylist } from '../playlists/playlistModel';
 import { appendUnique, buildRequests, formatBytes, parseSegment } from './downloadModel';
-import type { DownloadMode, DownloadSelection, DownloadTask, DownloadVideo, VideoFormat } from './downloadModel';
+import type { DownloadMode, DownloadSelection, DownloadTask, DownloadVideo } from './downloadModel';
 
 const { Text } = Typography;
 const STATUS: Record<DownloadTask['status'], { text: string; color: string }> = {
@@ -17,15 +17,14 @@ const STATUS: Record<DownloadTask['status'], { text: string; color: string }> = 
 };
 const errorText = (error: unknown) => error instanceof Error ? error.message : String(error);
 
-export default function DownloadPanel({ selection, defaultFolder, concurrentDownloads, authenticationEnabled }: {
-  selection?: DownloadSelection | null; defaultFolder: string; concurrentDownloads: number; authenticationEnabled: boolean;
+export default function DownloadPanel({ selection, authenticationEnabled }: {
+  selection?: DownloadSelection | null; authenticationEnabled: boolean;
 }) {
   const [items, setItems] = useState<DownloadVideo[]>([]);
   const [inputURL, setInputURL] = useState('');
   const [playlists, setPlaylists] = useState<LocalPlaylist[]>([]);
   const [selectedPlaylistID, setSelectedPlaylistID] = useState<number | undefined>();
   const [selectedVideoIds, setSelectedVideoIds] = useState<string[]>([]);
-  const [format, setFormat] = useState<VideoFormat>('mp4');
   const [submitting, setSubmitting] = useState<DownloadMode | null>(null);
   const submitLock = useRef(false);
   const [useSegment, setUseSegment] = useState(false);
@@ -103,7 +102,7 @@ export default function DownloadPanel({ selection, defaultFolder, concurrentDown
     try {
       await execute(async () => {
         const segment = useSegment ? parseSegment(start,end) : undefined;
-        const reqs = buildRequests(items,{mode,format,segment});
+        const reqs = buildRequests(items,{mode,format:'mp4',segment});
         await enqueueDownloads(reqs);
         setItems([]);
         await refresh();
@@ -143,31 +142,25 @@ export default function DownloadPanel({ selection, defaultFolder, concurrentDown
         </> : null}
       </Card>
       <Card className="content-card" title={`대기열에 추가할 영상 (${items.length})`}
-        extra={<Button size="small" disabled={!items.length||busy} onClick={() => setItems([])}>비우기</Button>}>
+        extra={<Space size={6}><Tag color={authenticationEnabled?'success':'default'}>{authenticationEnabled?'인증 사용':'인증 미사용'}</Tag><Button size="small" disabled={!items.length||busy} onClick={() => setItems([])}>비우기</Button></Space>}>
         {!items.length ? <Empty description="URL 또는 플레이리스트에서 영상을 추가해 주세요" /> :
           <List size="small" className="download-pending-list" dataSource={items} renderItem={item => <List.Item key={item.id}
             actions={[<Button key="remove" danger type="text" size="small" onClick={() => setItems(prev=>prev.filter(v=>v.id!==item.id))}>제거</Button>]}>
             <div className="download-title-wrap"><Text ellipsis title={item.title}>{item.title}</Text><Text type="secondary">{item.id}</Text></div>
           </List.Item>}/>
         }
-      </Card>
-      <Card className="content-card" title="다운로드 옵션">
-        <Space direction="vertical" size={16} className="full-width">
-          <div className="download-authentication-row"><Text>인증 상태</Text><Tag color={authenticationEnabled?'success':'default'}>{authenticationEnabled?'인증 사용':'인증 미사용'}</Tag></div>
-          <div><Text className="download-option-label">VOD 출력 포맷</Text>
-            <Select aria-label="VOD 출력 포맷" className="full-width" value={format} disabled={busy} onChange={setFormat} options={['mp4','mkv','webm'].map(value => ({value,label:value.toUpperCase()}))} /></div>
-          <div><Checkbox checked={useSegment} onChange={event => setUseSegment(event.target.checked)}>구간 다운로드</Checkbox>
-            {useSegment ? <Space className="download-segment-controls" wrap>
-              <Input aria-label="구간 시작" placeholder="시작 MM:SS" value={start} onChange={event=>setStart(event.target.value)} />
-              <Input aria-label="구간 종료" placeholder="종료 MM:SS" value={end} onChange={event=>setEnd(event.target.value)} />
-              <Text type="secondary">구간 다운로드는 한 번에 한 영상만 지원합니다.</Text>
-            </Space> : null}</div>
-          <Text type="secondary" className="download-settings-note">저장 폴더: {defaultFolder}<br />동시 다운로드: {concurrentDownloads}개 (설정에서 변경)</Text>
+        <div className="download-queue-footer">
+          <Checkbox checked={useSegment} disabled={busy} onChange={event => setUseSegment(event.target.checked)}>구간 다운로드</Checkbox>
+          {useSegment ? <Space className="download-segment-controls" wrap>
+            <Input aria-label="구간 시작" placeholder="시작 MM:SS" value={start} disabled={busy} onChange={event=>setStart(event.target.value)} />
+            <Input aria-label="구간 종료" placeholder="종료 MM:SS" value={end} disabled={busy} onChange={event=>setEnd(event.target.value)} />
+            <Text type="secondary">구간 다운로드는 한 번에 한 영상만 지원합니다.</Text>
+          </Space> : null}
           <div className="download-submit-actions">
             <Button type="primary" loading={submitting==='video'} disabled={!items.length || busy} onClick={() => void submit('video')}>VOD 다운로드</Button>
             <Button type="primary" loading={submitting==='mp3'} disabled={!items.length || busy} onClick={() => void submit('mp3')}>MP3 다운로드</Button>
           </div>
-        </Space>
+        </div>
       </Card>
     </div>
     <Card className="content-card" title="다운로드 작업 및 이력"

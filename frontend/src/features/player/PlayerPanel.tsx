@@ -500,7 +500,7 @@ export default function PlayerPanel({ playRequest, onDownload, urlTarget, onPlay
             <Dropdown trigger={['click']} disabled={!hydrated || !state.queue.length || batchDownloading}
               menu={{
                 items: [
-                  { key: 'video', label: 'VOD 다운로드 (MP4)' },
+                  { key: 'video', label: 'VOD 다운로드' },
                   { key: 'mp3', label: 'MP3 다운로드' },
                 ],
                 onClick: ({key}) => { if (key === 'video' || key === 'mp3') void downloadQueue(key); },

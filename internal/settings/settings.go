@@ -35,6 +35,7 @@ type AppSettings struct {
 	ConcurrentDownloads int    `json:"concurrentDownloads"`
 	DownloadFragments int `json:"downloadFragments"`
 	DownloadRateLimitKiB int64 `json:"downloadRateLimitKiB"`
+	VODOutputFormat string `json:"vodOutputFormat"`
 }
 
 func Default() AppSettings {
@@ -48,6 +49,7 @@ func Default() AppSettings {
 		ConcurrentDownloads: 3,
 		DownloadFragments:   2,
 		DownloadRateLimitKiB: 0,
+		VODOutputFormat:     "mp4",
 	}
 }
 
@@ -75,6 +77,15 @@ func Validate(value AppSettings) (AppSettings, error) {
 	}
 	if value.DownloadRateLimitKiB < 0 || value.DownloadRateLimitKiB > MaxDownloadRateLimitKiB {
 		return AppSettings{}, fmt.Errorf("속도 제한은 0~1048576 KiB/s 범위여야 합니다")
+	}
+	value.VODOutputFormat = strings.ToLower(strings.TrimSpace(value.VODOutputFormat))
+	if value.VODOutputFormat == "" {
+		value.VODOutputFormat = "mp4"
+	}
+	switch value.VODOutputFormat {
+	case "mp4", "mkv", "webm":
+	default:
+		return AppSettings{}, fmt.Errorf("지원하지 않는 VOD 출력 포맷입니다")
 	}
 	authentication,err := ValidateAuthentication(value.Authentication)
 	if err != nil { return AppSettings{},err }

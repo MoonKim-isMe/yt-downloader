@@ -193,7 +193,7 @@ body { font-family: 'Segoe UI', 'Malgun Gothic', sans-serif; }
 
 /* Phase 4: downloader, batch selection and durable task progress */
 .download-layout { display:flex; flex-direction:column; gap:20px; }
-.download-setup { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px; align-items:start; }
+.download-setup { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; align-items:start; }
 .download-alert { margin-bottom:0; }
 .download-spacing { margin-bottom:12px; }
 .download-subtitle { display:block; font-size:13px; margin-bottom:10px; }
@@ -359,3 +359,6 @@ body { font-family: 'Segoe UI', 'Malgun Gothic', sans-serif; }
 .download-submit-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
 .download-submit-actions .ant-btn {width:100%;padding-inline:8px;}
 @container (max-width:340px) {.download-submit-actions {grid-template-columns:minmax(0,1fr);}}
+
+.download-queue-footer {display:flex;flex-direction:column;gap:12px;margin-top:16px;padding-top:14px;border-top:1px solid rgba(130,140,160,.16);}
+.download-queue-footer .download-segment-controls {margin-top:0;}

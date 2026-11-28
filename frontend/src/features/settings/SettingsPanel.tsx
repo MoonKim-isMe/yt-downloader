@@ -73,6 +73,9 @@ export default function SettingsPanel({ bootstrap, onSaved }: Props) {
           <Form.Item name="concurrentDownloads" label="동시 다운로드 수" rules={[{ required:true, type:'number', min:1, max:8 }]}>
             <InputNumber min={1} max={8} className="full-width" />
           </Form.Item>
+          <Form.Item name="vodOutputFormat" label="VOD 출력 포맷" rules={[{required:true,type:'enum',enum:['mp4','mkv','webm']}]}>
+            <Select options={['mp4','mkv','webm'].map(value => ({value,label:value.toUpperCase()}))} />
+          </Form.Item>
           <Form.Item name="downloadFragments" label="다운로드 가속" rules={[{required:true,type:'enum',enum:[1,2,4,8]}]}>
             <Select options={[1,2,4,8].map(value => ({value,label:`${value}배 (${value}개 조각)`}))} />
           </Form.Item>

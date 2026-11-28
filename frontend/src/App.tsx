@@ -149,8 +149,7 @@ export default function App() {
             ) : null}
             {bootstrap && section === 'playlists' ? <PlaylistPanel authenticationEnabled={!!bootstrap.settings.authentication?.enabled} onPlay={playPlaylist} onDownload={prepareDownload} revision={playlistRevision} onChanged={() => setPlaylistRevision(value => value + 1)} /> : null}
             {bootstrap && section === 'downloads' ? (
-              <DownloadPanel selection={downloadSelection} defaultFolder={bootstrap.settings.downloadDir}
-                concurrentDownloads={bootstrap.settings.concurrentDownloads} authenticationEnabled={!!bootstrap.settings.authentication?.enabled} />
+              <DownloadPanel selection={downloadSelection} authenticationEnabled={!!bootstrap.settings.authentication?.enabled} />
             ) : null}
           </Content>
           <div className="app-player-sidebar" ref={sidebarRef}>

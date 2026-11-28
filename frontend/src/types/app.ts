@@ -21,6 +21,7 @@ export interface AppSettings {
   concurrentDownloads: number;
   downloadFragments: 1 | 2 | 4 | 8;
   downloadRateLimitKiB: number;
+  vodOutputFormat: 'mp4' | 'mkv' | 'webm';
 }
 
 export interface ToolStatus {

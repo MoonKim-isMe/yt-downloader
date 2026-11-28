@@ -27,3 +27,17 @@ func TestDownloadTransferSettings(t *testing.T) {
 	value.DownloadRateLimitKiB=1048576
 	if _,err:=Validate(value);err!=nil { t.Fatal(err) }
 }
+
+func TestVODOutputFormat(t *testing.T) {
+	value := Default()
+	if value.VODOutputFormat != "mp4" { t.Fatal("unexpected default") }
+	value.VODOutputFormat = ""
+	if got, err := Validate(value); err != nil || got.VODOutputFormat != "mp4" { t.Fatalf("legacy format: %+v %v", got, err) }
+	for _, format := range []string{"mp4", "mkv", "webm"} {
+		value.VODOutputFormat = format
+		got, err := Validate(value)
+		if err != nil || got.VODOutputFormat != format { t.Fatalf("valid format: %+v %v", got, err) }
+	}
+	value.VODOutputFormat = "mp3"
+	if _, err := Validate(value); err == nil { t.Fatal("invalid VOD format accepted") }
+}

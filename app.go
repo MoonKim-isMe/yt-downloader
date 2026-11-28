@@ -351,7 +351,7 @@ func (a *App) ImportYouTubePlaylist(input playlist.Preview) (playlist.List, erro
 // video IDs, not privileged URLs or executable arguments.
 // downloadTransferOptions is authoritative for all new downloads and explicit retries.
 func downloadTransferOptions(value settings.AppSettings) (downloader.TransferOptions, error) {
-	options := downloader.TransferOptions{Fragments:value.DownloadFragments, RateLimitKiB:value.DownloadRateLimitKiB}
+	options := downloader.TransferOptions{Fragments:value.DownloadFragments, RateLimitKiB:value.DownloadRateLimitKiB, VODOutputFormat:value.VODOutputFormat}
 	if value.Authentication.Enabled {
 		if _,err := configuredYouTubeProfile(value.Authentication); err != nil {
 			return downloader.TransferOptions{}, err
@@ -372,7 +372,7 @@ func (a *App) EnqueueDownloads(items []downloader.Request) ([]downloader.Task, e
 	options,err := downloadTransferOptions(current)
 	if err != nil { return nil,err }
 	for i := range items {
-		items[i] = options.Apply(items[i])
+		items[i] = options.ApplyNew(items[i])
 		items[i].OutputDir = current.DownloadDir
 	}
 	return queue.Enqueue(items)
