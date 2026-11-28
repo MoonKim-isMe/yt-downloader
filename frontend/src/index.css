@@ -164,7 +164,10 @@ body { font-family: 'Segoe UI', 'Malgun Gothic', sans-serif; }
 .playlist-detail-count { font-size:13px; font-variant-numeric:tabular-nums; }
 .playlist-batch-actions { display:flex; flex-wrap:nowrap; gap:6px; margin-inline-start:auto; flex-shrink:0; align-items:center; }
 .playlist-batch-actions .ant-btn { flex-shrink:0; white-space:nowrap; box-shadow:none; height:30px; font-size:13px; }
-.playlist-source-row { display:flex; align-items:center; flex-wrap:wrap; gap:8px; justify-content:flex-end; margin:0 0 10px; font-size:13px; }
+.playlist-source-tag .playlist-source-link { display:inline-flex; align-items:center; gap:5px; color:inherit; text-decoration:none; cursor:pointer; }
+.playlist-source-tag .playlist-source-link:hover { text-decoration:underline; }
+.playlist-source-tag .playlist-source-link:focus-visible { outline:2px solid currentColor; outline-offset:2px; border-radius:2px; }
+.playlist-source-link svg { flex-shrink:0; }
 .playlist-add-row { margin:0 0 12px; }
 .playlist-video-list .ant-list-items { display:flex; flex-direction:column; gap:6px; }
 .playlist-video-list .playlist-video-item.ant-list-item {

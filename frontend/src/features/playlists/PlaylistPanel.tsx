@@ -176,7 +176,10 @@ export default function PlaylistPanel({ onPlay, onDownload, revision = 0, onChan
       <div className="playlist-details">
         {error && !importOpen ? <Alert showIcon type="error" message="작업을 완료하지 못했습니다" description={error} closable onClose={() => setError('')} /> : null}
         {selected ? (
-          <Card className="content-card playlist-detail-card" title={<Space size={6} wrap><span className="playlist-detail-name" title={selected.name}>{selected.name}</span>{selected.sourceId ? <Tag color="blue">YouTube 원본 연결</Tag> : null}</Space>}
+          <Card className="content-card playlist-detail-card" title={<Space size={6} wrap><span className="playlist-detail-name" title={selected.name}>{selected.name}</span>{selected.sourceId ? <Tag color="blue" className="playlist-source-tag">{selected.sourceUrl ? <a className="playlist-source-link" href={selected.sourceUrl} target="_blank" rel="noopener noreferrer" title="원본 YouTube 재생목록 열기" onClick={event => {
+                const runtime = (window as Window & {runtime?: {BrowserOpenURL?: (url: string) => void}}).runtime;
+                if (runtime?.BrowserOpenURL) { event.preventDefault(); runtime.BrowserOpenURL(selected.sourceUrl!); }
+              }}>YouTube 원본 연결<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 .5l3-3a5 5 0 0 0-7-7l-1.5 1.5M14 11a5 5 0 0 0-7-.5l-3 3a5 5 0 0 0 7 7l1.5-1.5"/></svg></a> : 'YouTube 원본 연결'}</Tag> : null}</Space>}
             extra={<Space size={4}>
               <Button size="small" onClick={() => { setEditorMode('rename'); setEditorName(selected.name); }} disabled={actionsDisabled}>이름 변경</Button>
               <Button size="small" danger onClick={() => setDeleteOpen(true)} disabled={actionsDisabled}>삭제</Button>
@@ -189,7 +192,6 @@ export default function PlaylistPanel({ onPlay, onDownload, revision = 0, onChan
                 <Button size="small" type="primary" disabled={!selected.items.length || actionsDisabled} onClick={() => onPlay(selected, 0)}>전체 재생</Button>
               </div>
             </div>
-            {selected.sourceUrl ? <div className="playlist-source-row"><a href={selected.sourceUrl} rel="noreferrer" target="_blank">원본 재생목록 보기</a><Button size="small" loading={analyzing} disabled={busy} onClick={() => void analyze(selected.sourceUrl!)}>원본 변경 확인</Button></div> : null}
             <Space.Compact block className="playlist-add-row">
               <Input value={videoURL} aria-label="추가할 YouTube 영상 URL" placeholder="YouTube 영상 주소를 붙여넣어 추가" onChange={event => setVideoURL(event.target.value)} onPressEnter={() => void addVideo()} disabled={actionsDisabled} />
               <Button onClick={() => void addVideo()} disabled={!videoURL.trim() || actionsDisabled} loading={busy}>영상 추가</Button>
