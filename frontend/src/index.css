@@ -373,5 +373,5 @@ body { font-family: 'Segoe UI', 'Malgun Gothic', sans-serif; }
 
 .playlist-account-index-label { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px 8px; }
 .playlist-account-index-help-button.ant-btn { padding:0; height:auto; font-size:13px; flex-shrink:0; }
-.playlist-account-index-help { display:flex; flex-direction:column; gap:8px; width:300px; max-width:calc(100vw - 64px); font-size:13px; }
+.playlist-account-index-help { display:flex; flex-direction:column; gap:8px; width:480px; max-width:calc(100vw - 64px); font-size:13px; }
 .playlist-account-index-example { overflow-wrap:anywhere; }
