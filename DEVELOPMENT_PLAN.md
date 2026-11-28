@@ -294,3 +294,4 @@
 - 2026-11-28 YTP-305 후속 UI: 재생목록 가져오기 모달의 URL 입력창 위에 굵은 ‘YouTube 재생목록 URL’ 레이블과 6px 간격 추가. 계정 인덱스 레이블과 시각적 일관성 유지, label/htmlFor 연결 및 인증 ON/OFF 모두 표시. 기존 조회 동작 유지. 소스 정적 확인; 전체 빌드 및 Windows 화면 검증 미실행.
 - 2026-11-28 YTP-410: 다운로드 작업 및 이력 헤더에 완료 목록 삭제 버튼 및 확인 안내 추가. 완료 상태가 없으면 비활성화. SQLite 트랜잭션 삭제 성공 후 큐에서 제거하고 실패 시 기존 목록 유지. 지연된 상태 저장/이벤트 및 폴링으로 삭제 이력이 복구되지 않도록 방어. 다운로드 파일과 다른 상태 유지. 큐 및 SQLite 재시작 회귀 테스트 작성; 전체 빌드·Windows 실기 검증 대기.
 - 2026-11-28 YTP-410 검증: 원격 Git blob SHA와 동일한 queue.go/model.go/completed_history_test.go 및 기존 전송 옵션 테스트로 독립 Go 1.23.2 환경에서 go test -race 6건(신규 3건 포함) 및 go vet 통과. Runner/Result/Failure 타입 스텁 사용. SQLite 재시작/실제 파일 보존 통합 테스트 작성했으나 SQLite 의존성 미확보로 미실행. 전체 앱 Go/TS 빌드 및 Windows 화면 검증 미실행. CI 수동 실행하지 않음.
+- 2026-11-28 빌드 생성물 정리: Wails가 생성하는 frontend/package.json.md5를 .gitignore에 정확한 경로로 추가하고 기존 Git 추적 파일을 제거. package.json 및 yarn.lock 등 다른 파일은 유지. 빌드 동작 변경 없음; 변경 트리 및 ignore 규칙 검증, 전체 빌드 미실행.
