@@ -5,10 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/MoonKim-isMe/yt-downloader/internal/process"
 )
 
 // ApplyMP3Metadata uses stream copy, preserving the MP3 audio without re-encoding.
@@ -51,7 +52,7 @@ func ApplyMP3Metadata(ctx context.Context, ffmpeg, path, title, album, date stri
 		args = append(args, "-metadata", "date="+date)
 	}
 	args = append(args, tempPath)
-	command := exec.CommandContext(ctx, ffmpeg, args...)
+	command := process.CommandContext(ctx, ffmpeg, args...)
 	if err := command.Run(); err != nil {
 		return fmt.Errorf("FFmpeg 메타데이터 처리 실패: %w", err)
 	}

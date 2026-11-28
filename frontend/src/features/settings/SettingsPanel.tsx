@@ -1,8 +1,8 @@
-import { Alert, Button, Card, Form, Input, InputNumber, Select, Space, Tag, Typography, message } from 'antd';
+import { Button, Card, Form, Input, InputNumber, Select, Space, Typography, message } from 'antd';
 import { useEffect, useState } from 'react';
 
-import { getToolchainStatus, saveSettings, selectDownloadDirectory } from '../../lib/backend';
-import type { AppSettings, Bootstrap, ToolchainStatus } from '../../types/app';
+import { saveSettings, selectDownloadDirectory } from '../../lib/backend';
+import type { AppSettings, Bootstrap } from '../../types/app';
 
 const { Text, Title } = Typography;
 
@@ -15,8 +15,6 @@ export default function SettingsPanel({ bootstrap, onSaved }: Props) {
   const [form] = Form.useForm<AppSettings>();
   const [saving, setSaving] = useState(false);
   const [selecting, setSelecting] = useState(false);
-  const [tools, setTools] = useState<ToolchainStatus>(bootstrap.tools);
-  const [refreshing, setRefreshing] = useState(false);
   useEffect(() => { form.setFieldsValue(bootstrap.settings); }, [bootstrap.settings, form]);
 
   const handleSave = async (value: AppSettings) => {
@@ -42,13 +40,6 @@ export default function SettingsPanel({ bootstrap, onSaved }: Props) {
     } finally {
       setSelecting(false);
     }
-  };
-
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    try { setTools(await getToolchainStatus()); }
-    catch (error) { message.error(error instanceof Error ? error.message : String(error)); }
-    finally { setRefreshing(false); }
   };
 
   return (
@@ -84,24 +75,6 @@ export default function SettingsPanel({ bootstrap, onSaved }: Props) {
           </Form.Item>
           <div className="settings-save-row"><Button type="primary" htmlType="submit" loading={saving}>설정 저장</Button></div>
         </Form>
-      </Card>
-      <Card title="실행 도구 상태" className="content-card" extra={<Button size="small" loading={refreshing} onClick={() => void handleRefresh()}>새로고침</Button>}>
-        <Space direction="vertical" size={14} className="full-width">
-          {([tools.ytDlp,tools.deno,tools.ffmpeg,tools.ffprobe]).map(tool => (
-            <div className="tool-row" key={tool.name}>
-              <div>
-                <Text strong>{tool.name}</Text>
-                <div><Text type="secondary" className="tool-detail">{tool.available ? (tool.version || tool.path) : (tool.error || '준비되지 않음')}</Text></div>
-              </div>
-              <Tag color={tool.available ? 'success' : 'warning'}>{tool.available ? '정상' : '미준비'}</Tag>
-            </div>
-          ))}
-        </Space>
-        <div className="card-note">
-          <Alert type={tools.downloadReady ? 'success' : 'info'} showIcon
-            message={tools.downloadReady ? '다운로드 실행 도구가 준비되었습니다.' : '일부 도구가 준비되지 않았습니다.'}
-            description="개발 환경에서는 scripts/prepare-windows-tools.ps1로 도구를 준비할 수 있습니다. 영상 다운로드에는 yt-dlp 및 FFmpeg가 필요합니다." />
-        </div>
       </Card>
       <Card title="로컬 데이터 저장소" className="content-card">
         <Title level={5}>SQLite</Title>

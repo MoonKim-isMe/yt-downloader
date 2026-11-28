@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+
+	"github.com/MoonKim-isMe/yt-downloader/internal/process"
 )
 
 type Result struct{ FinalPath string }
@@ -50,7 +52,7 @@ func executeOnce(tools Tools) Runner {
 		if err := os.MkdirAll(r.OutputDir, 0o700); err != nil {
 			return Result{}, fmt.Errorf("저장 폴더를 준비하지 못했습니다: %w", err)
 		}
-		command := exec.CommandContext(ctx, spec.Path, spec.Args...)
+		command := process.CommandContext(ctx, spec.Path, spec.Args...)
 		// If yt-dlp spawns FFmpeg, the CLI must be able to find both executables.
 		command.Env = append(os.Environ(), "PYTHONIOENCODING=utf-8", "PATH="+filepath.Dir(tools.FFmpeg)+string(os.PathListSeparator)+os.Getenv("PATH"))
 		stdout, err := command.StdoutPipe()
