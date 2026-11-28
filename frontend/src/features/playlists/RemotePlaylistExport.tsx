@@ -4,6 +4,7 @@ import { cancelRemotePlaylistCopy, copyRemotePlaylistVideos, getAuthenticationSe
 import type { RemoteCopyResult, RemotePlaylists } from '../../lib/backend';
 import type { AuthenticationSettings } from '../../types/app';
 import type { LocalPlaylist } from './playlistModel';
+import AccountIndexLabel from './AccountIndexLabel';
 
 const { Text } = Typography;
 
@@ -77,7 +78,7 @@ export default function RemotePlaylistExport({ source, onClose }: { source: Loca
         <div className="download-authentication-row"><Text>인증 상태</Text><Tag color={authentication?.enabled?'success':'default'}>{authentication?.enabled?'인증 사용':'인증 미사용'}</Tag></div>
         {!loading && !authentication?.enabled ? <Alert type="info" showIcon message="YouTube 인증 메뉴에서 cookies.txt를 선택하고 인증을 켜 주세요." /> : null}
         <div>
-          <Text strong>Google 로그인 계정 인덱스 (미선택시 자동 선택)</Text>
+          <AccountIndexLabel />
           <Input style={{marginTop:4}} value={index} maxLength={2} inputMode="numeric" placeholder="자동 감지 (복수 계정일 때 0, 1, 2...)"
             disabled={locked} onChange={event => {setIndex(event.target.value.replace(/[^0-9]/g,''));reset();}} />
         </div>

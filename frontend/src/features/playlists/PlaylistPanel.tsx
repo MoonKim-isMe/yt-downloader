@@ -10,6 +10,7 @@ import { parseYouTubeVideoUrl } from '../player/playerModel';
 import type { DownloadVideo } from '../downloads/downloadModel';
 import type { LocalPlaylist, YouTubePlaylistPreview } from './playlistModel';
 import RemotePlaylistExport from './RemotePlaylistExport';
+import AccountIndexLabel from './AccountIndexLabel';
 import { comparePlaylistSource, reorderItemIds } from './playlistModel';
 
 const { Text, Title } = Typography;
@@ -264,7 +265,7 @@ export default function PlaylistPanel({ onPlay, onDownload, revision = 0, onChan
         <Text type="secondary" className="playlist-import-note">{authenticationEnabled ? '인증된 계정이 접근할 수 있는 YouTube 재생목록의 영상 정보를 가져옵니다.' : '공개 YouTube 재생목록의 영상 정보를 가져옵니다.'} 영상 파일을 다운로드하지 않습니다.</Text>
         <div className="download-authentication-row playlist-import-authentication"><Text>인증 상태</Text><Tag color={authenticationEnabled ? 'success' : 'default'}>{authenticationEnabled ? '인증 사용' : '인증 미사용'}</Tag></div>
         {authenticationEnabled ? <div className="playlist-import-account">
-          <Text strong>Google 로그인 계정 인덱스 (미선택시 자동 선택)</Text>
+          <AccountIndexLabel />
           <Input aria-label="Google 로그인 계정 인덱스" value={accountIndex} maxLength={2} inputMode="numeric"
             placeholder="자동 감지 (복수 계정일 때 0, 1, 2...)" disabled={actionsDisabled}
             onChange={event => setAccountIndex(event.target.value.replace(/[^0-9]/g, ''))} />
