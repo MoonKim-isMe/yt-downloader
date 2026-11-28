@@ -340,23 +340,31 @@ func (a *App) ImportYouTubePlaylist(input playlist.Preview) (playlist.List, erro
 
 // Download tasks belong to an independent queue; local playlists only provide
 // video IDs, not privileged URLs or executable arguments.
+// downloadTransferOptions is authoritative for all new downloads and explicit retries.
+func downloadTransferOptions(value settings.AppSettings) (downloader.TransferOptions, error) {
+	options := downloader.TransferOptions{Fragments:value.DownloadFragments, RateLimitKiB:value.DownloadRateLimitKiB}
+	if value.Authentication.Enabled {
+		if _,err := configuredYouTubeProfile(value.Authentication); err != nil {
+			return downloader.TransferOptions{}, err
+		}
+		options.ProfileID = globalYouTubeAuthID
+	}
+	return options,nil
+}
+
 func (a *App) EnqueueDownloads(items []downloader.Request) ([]downloader.Task, error) {
 	a.mu.RLock()
 	queue := a.queue
-	dir := a.settings.DownloadDir
-	authentication := a.settings.Authentication
+	current := a.settings
 	a.mu.RUnlock()
 	if queue == nil {
 		return nil, fmt.Errorf("다운로드 관리자가 초기화되지 않았습니다")
 	}
-	if authentication.Enabled {
-		if _,err := configuredYouTubeProfile(authentication); err != nil { return nil,err }
-	}
+	options,err := downloadTransferOptions(current)
+	if err != nil { return nil,err }
 	for i := range items {
-		// The global ON/OFF setting, not a frontend profile ID, determines new jobs.
-		items[i].ProfileID = ""
-		if authentication.Enabled { items[i].ProfileID = globalYouTubeAuthID }
-		items[i].OutputDir = dir
+		items[i] = options.Apply(items[i])
+		items[i].OutputDir = current.DownloadDir
 	}
 	return queue.Enqueue(items)
 }
@@ -390,9 +398,12 @@ func (a *App) CancelAllDownloads() (int, error) {
 func (a *App) RetryDownload(id string) (downloader.Task, error) {
 	a.mu.RLock()
 	queue := a.queue
+	current := a.settings
 	a.mu.RUnlock()
 	if queue == nil {
 		return downloader.Task{}, fmt.Errorf("다운로드 관리자가 초기화되지 않았습니다")
 	}
-	return queue.Retry(id)
+	options,err := downloadTransferOptions(current)
+	if err != nil { return downloader.Task{},err }
+	return queue.RetryWithTransferOptions(id,options)
 }

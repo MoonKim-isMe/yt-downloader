@@ -355,3 +355,7 @@ body { font-family: 'Segoe UI', 'Malgun Gothic', sans-serif; }
 .authentication-help-list {margin:6px 0 0;padding-inline-start:18px;line-height:1.65;}
 .download-authentication-row {display:flex;align-items:center;justify-content:space-between;gap:8px;}
 @container (max-width:420px) {.settings-inline-form .ant-form-item-row {flex-direction:column;} .settings-inline-form .ant-form-item-label {flex:none!important;text-align:start;}}
+
+.download-submit-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+.download-submit-actions .ant-btn {width:100%;padding-inline:8px;}
+@container (max-width:340px) {.download-submit-actions {grid-template-columns:minmax(0,1fr);}}

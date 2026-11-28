@@ -73,6 +73,12 @@ export default function SettingsPanel({ bootstrap, onSaved }: Props) {
           <Form.Item name="concurrentDownloads" label="동시 다운로드 수" rules={[{ required:true, type:'number', min:1, max:8 }]}>
             <InputNumber min={1} max={8} className="full-width" />
           </Form.Item>
+          <Form.Item name="downloadFragments" label="다운로드 가속" rules={[{required:true,type:'enum',enum:[1,2,4,8]}]}>
+            <Select options={[1,2,4,8].map(value => ({value,label:`${value}배 (${value}개 조각)`}))} />
+          </Form.Item>
+          <Form.Item name="downloadRateLimitKiB" label="속도 제한" rules={[{required:true,type:'integer',min:0,max:1048576}]} extra="KiB/s 단위 · 0은 무제한">
+            <InputNumber min={0} max={1048576} step={512} precision={0} className="full-width" aria-label="다운로드 속도 제한 (KiB/s)" />
+          </Form.Item>
           <div className="settings-save-row"><Button type="primary" htmlType="submit" loading={saving}>설정 저장</Button></div>
         </Form>
       </Card>

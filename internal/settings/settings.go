@@ -8,6 +8,7 @@ import (
 )
 
 const MaxConcurrentDownloads = 8
+const MaxDownloadRateLimitKiB = 1024 * 1024
 
 type AuthenticationSettings struct {
 	Enabled bool `json:"enabled"`
@@ -32,6 +33,8 @@ type AppSettings struct {
 	Theme               string `json:"theme"`
 	DownloadDir         string `json:"downloadDir"`
 	ConcurrentDownloads int    `json:"concurrentDownloads"`
+	DownloadFragments int `json:"downloadFragments"`
+	DownloadRateLimitKiB int64 `json:"downloadRateLimitKiB"`
 }
 
 func Default() AppSettings {
@@ -43,6 +46,8 @@ func Default() AppSettings {
 		Theme:               "system",
 		DownloadDir:         filepath.Join(home, "Downloads", "YouTube Player"),
 		ConcurrentDownloads: 3,
+		DownloadFragments:   2,
+		DownloadRateLimitKiB: 0,
 	}
 }
 
@@ -58,6 +63,18 @@ func Validate(value AppSettings) (AppSettings, error) {
 	value.DownloadDir = filepath.Clean(value.DownloadDir)
 	if value.ConcurrentDownloads < 1 || value.ConcurrentDownloads > MaxConcurrentDownloads {
 		return AppSettings{}, fmt.Errorf("동시 다운로드 수는 1~%d 사이여야 합니다", MaxConcurrentDownloads)
+	}
+	// Older JSON settings did not include a fragment count.
+	if value.DownloadFragments == 0 {
+		value.DownloadFragments = 2
+	}
+	switch value.DownloadFragments {
+	case 1, 2, 4, 8:
+	default:
+		return AppSettings{}, fmt.Errorf("분할 가속은 1, 2, 4, 8 중 하나여야 합니다")
+	}
+	if value.DownloadRateLimitKiB < 0 || value.DownloadRateLimitKiB > MaxDownloadRateLimitKiB {
+		return AppSettings{}, fmt.Errorf("속도 제한은 0~1048576 KiB/s 범위여야 합니다")
 	}
 	authentication,err := ValidateAuthentication(value.Authentication)
 	if err != nil { return AppSettings{},err }

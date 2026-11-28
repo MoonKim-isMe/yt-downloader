@@ -54,3 +54,13 @@ test('MP3 requests retain per-video playlist names including quick and segment d
   assert.equal(appendUnique([first],named)[0].playlistName,'재생목록 A');
   assert.equal(appendUnique(named,withPlaylistName([first],'다른 목록'))[0].playlistName,'재생목록 A');
 });
+
+test('separate VOD and MP3 actions preserve output and segment choices', () => {
+  const segment = {startSeconds:5,endSeconds:20};
+  const video = buildRequests([first],{mode:'video',format:'webm',segment})[0];
+  const audio = buildRequests(withPlaylistName([first],'Album'),{mode:'mp3',format:'webm',segment})[0];
+  assert.deepEqual([video.mode,video.format,video.segment],['video','webm',segment]);
+  assert.deepEqual([audio.mode,audio.format,audio.segment,audio.playlistName],['mp3','mp3',segment,'Album']);
+  assert.equal(video.fragments,2);
+  assert.equal(audio.rateLimitKiB,0);
+});

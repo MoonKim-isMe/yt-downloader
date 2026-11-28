@@ -19,6 +19,8 @@ export interface AppSettings {
   theme: ThemeMode;
   downloadDir: string;
   concurrentDownloads: number;
+  downloadFragments: 1 | 2 | 4 | 8;
+  downloadRateLimitKiB: number;
 }
 
 export interface ToolStatus {

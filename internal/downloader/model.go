@@ -39,6 +39,21 @@ type Request struct {
 	Segment      *Segment `json:"segment,omitempty"`
 }
 
+// TransferOptions are the application-controlled settings for a new attempt.
+// They do not change the selected video, format, segment or output folder.
+type TransferOptions struct {
+	ProfileID string
+	Fragments int
+	RateLimitKiB int64
+}
+
+func (o TransferOptions) Apply(req Request) Request {
+	req.ProfileID = o.ProfileID
+	req.Fragments = o.Fragments
+	req.RateLimitKiB = o.RateLimitKiB
+	return req
+}
+
 // Validate prevents arbitrary URLs, yt-dlp options, and filenames from being
 // constructed from untrusted UI fields. All downloads remain YouTube-only.
 func Validate(req Request) (Request, error) {

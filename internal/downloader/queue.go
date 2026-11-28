@@ -131,6 +131,15 @@ func requestKey(r Request) string {
 }
 
 func (q *Queue) Retry(id string) (Task, error) {
+	return q.retry(id, nil)
+}
+
+// RetryWithTransferOptions uses the latest global settings on an explicit retry.
+func (q *Queue) RetryWithTransferOptions(id string, options TransferOptions) (Task, error) {
+	return q.retry(id, &options)
+}
+
+func (q *Queue) retry(id string, options *TransferOptions) (Task, error) {
 	q.mu.Lock()
 	t := q.tasks[id]
 	if t == nil {
@@ -145,12 +154,23 @@ func (q *Queue) Retry(id string) (Task, error) {
 		q.mu.Unlock()
 		return Task{}, errors.New("이전 다운로드 프로세스가 종료된 후 재시도할 수 있습니다")
 	}
+	request := t.Request
+	if options != nil {
+		validated, err := Validate(options.Apply(request))
+		if err != nil {
+			q.mu.Unlock()
+			return Task{}, err
+		}
+		request = validated
+	}
 	for _, other := range q.tasks {
-		if other.ID != id && (other.Status == "queued" || other.Status == "running") && requestKey(other.Request) == requestKey(t.Request) {
+		if other.ID != id && (other.Status == "queued" || other.Status == "running") && requestKey(other.Request) == requestKey(request) {
 			q.mu.Unlock()
 			return Task{}, errors.New("같은 영상의 다운로드가 이미 진행 중입니다")
 		}
 	}
+	t.Request = request
+	q.requests[id] = request
 	t.Status = "queued"
 	t.Error = ""
 	t.ErrorCode = ""
