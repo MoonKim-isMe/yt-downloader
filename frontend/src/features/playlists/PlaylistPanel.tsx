@@ -271,8 +271,11 @@ export default function PlaylistPanel({ onPlay, onDownload, revision = 0, onChan
               onChange={event => setAccountIndex(event.target.value.replace(/[^0-9]/g, ''))} />
           </AccountIndexLabel>
         </div> : null}
-        <Input value={sourceURL} placeholder="https://www.youtube.com/playlist?list=..." aria-label="YouTube 재생목록 URL"
-          disabled={actionsDisabled} onChange={event => setSourceURL(event.target.value)} onPressEnter={() => void analyze(sourceURL)} />
+        <div className="playlist-import-url">
+          <label htmlFor="playlist-import-url"><Text strong>YouTube 재생목록 URL</Text></label>
+          <Input id="playlist-import-url" value={sourceURL} placeholder="https://www.youtube.com/playlist?list=..." aria-label="YouTube 재생목록 URL"
+            disabled={actionsDisabled} onChange={event => setSourceURL(event.target.value)} onPressEnter={() => void analyze(sourceURL)} />
+        </div>
         {error ? <Alert className="playlist-review-alert" showIcon type="error" message={error} /> : null}
       </Modal>
       <Modal title="플레이리스트 이름 변경" open={editorMode !== null}
