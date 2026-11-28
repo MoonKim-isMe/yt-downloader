@@ -187,6 +187,7 @@ body { font-family: 'Segoe UI', 'Malgun Gothic', sans-serif; }
 .playlist-import-note { font-size:13px; display:block; margin-bottom:14px; }
 .playlist-import-authentication { margin-bottom:8px; }
 .playlist-import-account { display:flex; flex-direction:column; gap:4px; margin-bottom:8px; }
+.playlist-import-url { display:flex; flex-direction:column; gap:6px; min-width:0; }
 .playlist-review-alert { margin:12px 0; }
 .playlist-preview-list { max-height:260px; overflow-y:auto; margin-top:12px; border:1px solid rgba(130,140,160,.15); border-radius:8px; padding:0 10px; }
 .playlist-preview-list .ant-list-item { gap:12px; }
@@ -371,7 +372,18 @@ body { font-family: 'Segoe UI', 'Malgun Gothic', sans-serif; }
 .tool-status-item .ant-tag {margin-inline-end:0;flex-shrink:0;}
 @media(max-width:720px){.tool-status-grid{grid-template-columns:minmax(0,1fr);}}
 
+.playlist-account-index-field { display:flex; flex-direction:column; gap:6px; min-width:0; width:100%; }
 .playlist-account-index-label { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px 8px; }
 .playlist-account-index-help-button.ant-btn { padding:0; height:auto; font-size:13px; flex-shrink:0; }
-.playlist-account-index-help { display:flex; flex-direction:column; gap:8px; width:480px; max-width:calc(100vw - 64px); font-size:13px; }
-.playlist-account-index-example { overflow-wrap:anywhere; }
+.playlist-account-index-help { display:flex; flex-direction:column; gap:10px; min-width:0; padding:12px 14px; border:1px solid; border-radius:8px; font-size:14px; line-height:1.65; }
+.playlist-account-index-help[hidden] { display:none; }
+.playlist-account-index-help-heading { padding-bottom:8px; border-bottom:1px solid; }
+.playlist-account-index-help-heading .ant-typography { font-size:14px; }
+.playlist-account-index-steps { margin:0; padding-inline-start:22px; display:flex; flex-direction:column; gap:10px; }
+.playlist-account-index-steps > li { padding-inline-start:2px; }
+.playlist-account-index-steps > li::marker { font-weight:600; }
+.playlist-account-index-steps > li > div:not(.playlist-account-index-example) { margin-top:3px; }
+.playlist-account-index-example { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; margin-top:8px; padding:8px 10px; border:1px solid; border-radius:6px; overflow-wrap:anywhere; }
+.playlist-account-index-example > span:first-child { font-family:Consolas, "Courier New", monospace; font-size:13px; min-width:0; }
+.playlist-account-index-example > span:first-child > strong { padding:1px 3px; border-radius:3px; font-size:15px; }
+.playlist-account-index-note.ant-typography { font-size:13px; line-height:1.6; }

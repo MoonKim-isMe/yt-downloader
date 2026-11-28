@@ -265,13 +265,17 @@ export default function PlaylistPanel({ onPlay, onDownload, revision = 0, onChan
         <Text type="secondary" className="playlist-import-note">{authenticationEnabled ? '인증된 계정이 접근할 수 있는 YouTube 재생목록의 영상 정보를 가져옵니다.' : '공개 YouTube 재생목록의 영상 정보를 가져옵니다.'} 영상 파일을 다운로드하지 않습니다.</Text>
         <div className="download-authentication-row playlist-import-authentication"><Text>인증 상태</Text><Tag color={authenticationEnabled ? 'success' : 'default'}>{authenticationEnabled ? '인증 사용' : '인증 미사용'}</Tag></div>
         {authenticationEnabled ? <div className="playlist-import-account">
-          <AccountIndexLabel />
-          <Input aria-label="Google 로그인 계정 인덱스" value={accountIndex} maxLength={2} inputMode="numeric"
-            placeholder="자동 감지 (복수 계정일 때 0, 1, 2...)" disabled={actionsDisabled}
-            onChange={event => setAccountIndex(event.target.value.replace(/[^0-9]/g, ''))} />
+          <AccountIndexLabel active={importOpen}>
+            <Input aria-label="Google 로그인 계정 인덱스" value={accountIndex} maxLength={2} inputMode="numeric"
+              placeholder="자동 감지 (복수 계정일 때 0, 1, 2...)" disabled={actionsDisabled}
+              onChange={event => setAccountIndex(event.target.value.replace(/[^0-9]/g, ''))} />
+          </AccountIndexLabel>
         </div> : null}
-        <Input value={sourceURL} placeholder="https://www.youtube.com/playlist?list=..." aria-label="YouTube 재생목록 URL"
-          disabled={actionsDisabled} onChange={event => setSourceURL(event.target.value)} onPressEnter={() => void analyze(sourceURL)} />
+        <div className="playlist-import-url">
+          <label htmlFor="playlist-import-url"><Text strong>YouTube 재생목록 URL</Text></label>
+          <Input id="playlist-import-url" value={sourceURL} placeholder="https://www.youtube.com/playlist?list=..." aria-label="YouTube 재생목록 URL"
+            disabled={actionsDisabled} onChange={event => setSourceURL(event.target.value)} onPressEnter={() => void analyze(sourceURL)} />
+        </div>
         {error ? <Alert className="playlist-review-alert" showIcon type="error" message={error} /> : null}
       </Modal>
       <Modal title="플레이리스트 이름 변경" open={editorMode !== null}
