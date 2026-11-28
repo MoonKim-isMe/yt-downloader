@@ -363,3 +363,9 @@ body { font-family: 'Segoe UI', 'Malgun Gothic', sans-serif; }
 
 .download-queue-footer {display:flex;flex-direction:column;gap:12px;margin-top:16px;padding-top:14px;border-top:1px solid rgba(130,140,160,.16);}
 .download-queue-footer .download-segment-controls {margin-top:0;}
+
+/* Compact tool availability in settings. */
+.tool-status-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px;}
+.tool-status-item {display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;padding:8px 10px;border:1px solid var(--tool-status-border,rgba(128,128,128,.2));border-radius:8px;}
+.tool-status-item .ant-tag {margin-inline-end:0;flex-shrink:0;}
+@media(max-width:720px){.tool-status-grid{grid-template-columns:minmax(0,1fr);}}

@@ -1,4 +1,4 @@
-import { Button, Card, Form, Input, InputNumber, Select, Space, Typography, message } from 'antd';
+import { Button, Card, Form, Input, InputNumber, Select, Space, Tag, Typography, message } from 'antd';
 import { useEffect, useState } from 'react';
 
 import { saveSettings, selectDownloadDirectory } from '../../lib/backend';
@@ -75,6 +75,16 @@ export default function SettingsPanel({ bootstrap, onSaved }: Props) {
           </Form.Item>
           <div className="settings-save-row"><Button type="primary" htmlType="submit" loading={saving}>설정 저장</Button></div>
         </Form>
+      </Card>
+      <Card title="실행 도구 상태" className="content-card">
+        <div className="tool-status-grid">
+          {[bootstrap.tools.ytDlp, bootstrap.tools.deno, bootstrap.tools.ffmpeg, bootstrap.tools.ffprobe].map(tool => (
+            <div className="tool-status-item" key={tool.name}>
+              <Text>{tool.name}</Text>
+              <Tag color={tool.available ? 'success' : 'warning'}>{tool.available ? '정상' : '미준비'}</Tag>
+            </div>
+          ))}
+        </div>
       </Card>
       <Card title="로컬 데이터 저장소" className="content-card">
         <Title level={5}>SQLite</Title>
