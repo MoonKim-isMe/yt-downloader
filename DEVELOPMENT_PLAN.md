@@ -188,6 +188,7 @@
 - [ ] **YTP-604** Windows Portable 패키징 (빌드/검증 스크립트 구현, Windows 실행 검증 대기)
 - [ ] **YTP-605** 단일 인스턴스 및 데이터 유지
 - [ ] **YTP-606** 실제 Windows 배포 검증 및 사용자 가이드
+- [ ] **YTP-607** 앱 아이콘 교체 — 빨간 배경과 흰색 Y, 투명 모서리의 1024px PNG 및 Windows 다중 해상도 ICO 적용; 리소스 검증 통과, Windows 패키징·실제 표시 검증 대기
 
 ## 현지 검증 기록
 
@@ -282,3 +283,4 @@
 - 2026-11-28 YTP-604: 치지직 다운로더의 단일 Portable EXE 빌드 규약을 적용. 기본 patch 증가 및 Minor/Major/NoVersionBump, 두 버전 파일 동기화와 실패 시 원본 복구, Windows 버전 리소스 보정, WebView2 부트스트래퍼 및 기존 4종 도구 번들, 버전별 배포 폴더/체크섬/manifest 생성, 배포 전 스테이징 검증 및 독립 검증 스크립트 추가. 기존 사용자 데이터 경로 유지. 모의 패키징 회귀 테스트 작성; Linux 환경에 PowerShell과 Windows Wails 빌드 환경이 없어 실행 검증 대기. 공개 배포 라이선스 검토 및 실제 Windows 실행은 별도 검증 필요. CI 수동 실행하지 않음.
 - 2026-11-28 YTP-103/105 후속: 설정의 실행 도구 상태 카드·준비 안내·새로고침만 제거하고 일반 설정·로컬 데이터 저장소 및 Bootstrap 초기 도구 상태 조회/API 유지. Windows 외부 도구 실행 공통 래퍼에 CREATE_NO_WINDOW/HideWindow 적용(버전 확인, yt-dlp 다운로드·목록 조회, FFmpeg 메타데이터). 기존 stdout/stderr·취소 처리 유지. 기본 다운로드 폴더는 기존 executeOnce의 os.MkdirAll로 실제 다운로드 시작 전 자동 생성됨을 확인하고 변경하지 않음. 공통 래퍼 Linux 테스트 2건 및 go vet 통과, Windows amd64 테스트 바이너리 교차 컴파일 성공; 전체 Go/TS 빌드 및 실제 Windows 콘솔 표시 여부는 미검증. CI 수동 실행하지 않음.
 - 2026-11-28 YTP-103/105 후속 UI 정리: 설정의 실행 도구 상태 카드를 복원하되 Bootstrap 기존 조회 결과의 yt-dlp/Deno/FFmpeg/FFprobe 이름과 정상·미준비 태그만 표시. 2열 컴팩트 배치 및 좁은 화면 1열 적용, 버전·경로·오류 상세·준비 완료 안내·새로고침 버튼은 표시하지 않음. 별도 도구 실행/조회 추가 없음, 기존 Windows 콘솔 숨김 유지. 소스 정적 검토; 전체 타입 검사·빌드 및 Windows UI 실기 검증 미실행.
+- 2026-11-28 YTP-607: 생성된 Y 아이콘 이미지의 색상을 단색으로 정리하고 둥근 모서리 외부를 투명 처리하여 `build/appicon.png`(1024×1024)와 `build/windows/icon.ico`(16/32/48/64/128/256px, 32비트 PNG 프레임) 교체. 로컬 이미지 디코딩 및 크기·투명도·ICO 해상도 확인, GitHub 업로드 blob SHA 일치 확인. 기존 빌드 설정·기능 유지. Windows Wails 빌드 및 실제 실행 파일/작업 표시줄 아이콘 검증 대기. CI 수동 실행하지 않음.
