@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parseYouTubeVideoUrl, appendToQueue, removeFromQueue, nextQueueIndex,
-  makeShufflePool, defaultPlaybackState, formatSeconds, reorderQueue, moveQueueIndex, playlistQueueChanged, linkPlaybackToPlaylist,
+  makeShufflePool, defaultPlaybackState, formatSeconds, reorderQueue, moveQueueIndex, playlistQueueChanged, linkPlaybackToPlaylist, activeVideo, playDirectVideo, addDirectVideoToQueue, resumeQueueIndex, clearPlaybackQueue, MAX_QUEUE_SIZE,
 } from '../src/features/player/playerModel.ts';
 
 const id = 'dQw4w9WgXcQ';
@@ -103,4 +103,64 @@ test('linked queue detects additions, removals and ordering but ignores playback
   assert.equal(fork.positionSeconds, 25);
   assert.equal(reorderQueue(fork,1,0).sourcePlaylistId, 22);
   assert.equal(removeFromQueue(fork,1).sourcePlaylistId, 22);
+});
+
+test('direct URL playback does not modify the linked queue and adding preserves position', () => {
+  const a = {id, title:'A'};
+  const b = {id:'M7lc1UVf-VE', title:'B'};
+  const c = {id:'AAAAAAAAAAA', title:'C'};
+  const initial = {...defaultPlaybackState, sourcePlaylistId:42, queue:[a,b], currentIndex:1, positionSeconds:15};
+  const direct = playDirectVideo(initial,c);
+  assert.equal(activeVideo(direct),c);
+  assert.equal(direct.queue,initial.queue);
+  assert.equal(direct.currentIndex,1);
+  assert.equal(direct.sourcePlaylistId,42);
+  assert.equal(direct.positionSeconds,0);
+  assert.equal(resumeQueueIndex(direct),1);
+  const watching = {...direct,positionSeconds:29};
+  const added = addDirectVideoToQueue(watching);
+  assert.deepEqual(added.queue,[a,b,c]);
+  assert.equal(added.currentIndex,2);
+  assert.equal(added.directVideo,undefined);
+  assert.equal(activeVideo(added),c);
+  assert.equal(added.positionSeconds,29);
+  assert.equal(added.sourcePlaylistId,42);
+  assert.equal(addDirectVideoToQueue(added),added);
+  const existing = playDirectVideo(direct,a);
+  assert.equal(existing.queue,initial.queue);
+  assert.equal(existing.currentIndex,0);
+  assert.equal(existing.directVideo,undefined);
+  assert.equal(activeVideo(existing),a);
+  const reordered = reorderQueue(watching,1,0);
+  assert.equal(reordered.currentIndex,0);
+  assert.equal(activeVideo(reordered),c);
+  const removed = removeFromQueue(watching,1);
+  assert.equal(activeVideo(removed),c);
+  assert.equal(removed.positionSeconds,29);
+  const cleared = clearPlaybackQueue(watching);
+  assert.deepEqual(cleared.queue,[]);
+  assert.equal(cleared.currentIndex,-1);
+  assert.equal(activeVideo(cleared),c);
+  assert.equal(cleared.positionSeconds,29);
+  assert.equal(resumeQueueIndex(cleared),-1);
+  assert.equal(appendToQueue(watching,b).directVideo,undefined);
+});
+
+test('direct playback works with empty or full queues without duplicate insertion', () => {
+  const a = {id,title:'A'};
+  const b = {id:'M7lc1UVf-VE',title:'B'};
+  const empty = playDirectVideo(defaultPlaybackState,a);
+  assert.equal(empty.currentIndex,-1);
+  assert.equal(activeVideo(empty),a);
+  assert.equal(addDirectVideoToQueue(empty).currentIndex,0);
+  const full = {...defaultPlaybackState,queue:Array(MAX_QUEUE_SIZE).fill(a),currentIndex:0};
+  const direct = playDirectVideo(full,b);
+  assert.equal(activeVideo(direct),b);
+  assert.throws(()=>addDirectVideoToQueue(direct));
+  assert.equal(direct.queue.length,MAX_QUEUE_SIZE);
+  const duplicate = {...direct,directVideo:a,positionSeconds:12};
+  const existing = addDirectVideoToQueue(duplicate);
+  assert.equal(existing.queue,full.queue);
+  assert.equal(existing.positionSeconds,12);
+  assert.equal(existing.currentIndex,0);
 });

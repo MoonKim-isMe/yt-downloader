@@ -50,6 +50,8 @@ func BuildCommand(tools Tools, req Request) (Command, error) {
 		"--paths", r.OutputDir,
 		"--output", "%(title).180B [%(id)s].%(ext)s", // replaced below for clips
 	}
+	// Keep the ID in the internal transfer name for safe concurrent downloads
+	// and retries. The runner removes it from the completed filename.
 	// A unique section suffix avoids collisions with the full media file.
 	template := "%(title).180B [%(id)s].%(ext)s"
 	if r.Segment != nil {

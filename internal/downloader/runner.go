@@ -127,6 +127,13 @@ func executeOnce(tools Tools) Runner {
 		if err != nil || stat.IsDir() || stat.Size() == 0 {
 			return Result{}, errors.New("완료된 다운로드 파일을 찾을 수 없습니다")
 		}
+		// Publish the completed file without its internal video-ID suffix.
+		// The transfer template retains the ID so distinct videos with identical
+		// titles cannot share partial files or overwrite one another.
+		finalPath, err = publishTitleOnlyFile(finalPath, r)
+		if err != nil {
+			return Result{}, fmt.Errorf("완료 파일 이름 변경 실패: %w", err)
+		}
 		if r.Mode == "mp3" {
 			if title == "" {
 				title = r.Title

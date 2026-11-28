@@ -156,7 +156,7 @@ export default function App() {
               {windowError ? <Alert type="error" className="player-window-error" showIcon message={windowError} /> : null}
             </> : null}
             {bootstrap ? <PlayerPanel playRequest={playlistRequest} onDownload={prepareDownload}
-              urlTarget={urlTarget} playlistRevision={playlistRevision} onPlaylistSaved={() => setPlaylistRevision(value => value + 1)} /> : null}
+              urlTarget={urlTarget} showDirectUrl={isNowPlaying} playlistRevision={playlistRevision} onPlaylistSaved={() => setPlaylistRevision(value => value + 1)} /> : null}
           </div>
         </Layout>
       </Layout>
