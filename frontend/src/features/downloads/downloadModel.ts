@@ -57,19 +57,19 @@ export function appendUnique(items: DownloadVideo[], incoming: DownloadVideo[]):
   return [...added.values()];
 }
 export function buildRequests(items: DownloadVideo[], options: {
-  mode: DownloadMode; format: VideoFormat; fragments: 1 | 2 | 4 | 8;
-  rateLimitKiB: number; segment?: Segment; profileId?: string;
+  mode: DownloadMode; format: VideoFormat; fragments?: 1 | 2 | 4 | 8;
+  rateLimitKiB?: number; segment?: Segment; profileId?: string;
 }): DownloadRequest[] {
   if (!items.length) throw new Error('다운로드할 영상을 추가해 주세요.');
   if (items.length > 1 && options.segment) throw new Error('구간 다운로드는 한 번에 한 영상만 선택해 주세요.');
   return items.map(item => ({videoId:item.id,title:item.title,mode:options.mode,
-    format: options.mode === 'video' ? options.format : 'mp3', fragments:options.fragments,
-    rateLimitKiB:options.rateLimitKiB, ...(options.mode === 'mp3' && item.playlistName?.trim() ? {playlistName:item.playlistName.trim()} : {}), ...(options.profileId ? {profileId:options.profileId} : {}), ...(options.segment ? {segment:options.segment} : {})}));
+    format: options.mode === 'video' ? options.format : 'mp3', fragments:options.fragments ?? 2,
+    rateLimitKiB:options.rateLimitKiB ?? 0, ...(options.mode === 'mp3' && item.playlistName?.trim() ? {playlistName:item.playlistName.trim()} : {}), ...(options.profileId ? {profileId:options.profileId} : {}), ...(options.segment ? {segment:options.segment} : {})}));
 }
-// Quick downloads use the same defaults as a fresh download options page.
+// The backend replaces transfer settings with the saved global values on enqueue.
 export function buildQueueDownloadRequests(videos: DownloadVideo[], mode: DownloadMode): DownloadRequest[] {
   return buildRequests(appendUnique([], videos), {
-    mode, format: 'mp4', fragments: 2, rateLimitKiB: 0,
+    mode, format: 'mp4',
   });
 }
 export function formatBytes(value: number): string {

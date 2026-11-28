@@ -39,6 +39,34 @@ type Request struct {
 	Segment      *Segment `json:"segment,omitempty"`
 }
 
+// TransferOptions are the application-controlled settings for a new attempt.
+// They do not change the selected video, format, segment or output folder.
+type TransferOptions struct {
+	VODOutputFormat string
+	ProfileID string
+	Fragments int
+	RateLimitKiB int64
+}
+
+func (o TransferOptions) Apply(req Request) Request {
+	req.ProfileID = o.ProfileID
+	req.Fragments = o.Fragments
+	req.RateLimitKiB = o.RateLimitKiB
+	return req
+}
+
+// ApplyNew uses the global VOD output format only for a newly registered job.
+// Retrying an existing job preserves its original format and output identity.
+func (o TransferOptions) ApplyNew(req Request) Request {
+	req = o.Apply(req)
+	if req.Mode == "video" {
+		req.Format = o.VODOutputFormat
+	} else if req.Mode == "mp3" {
+		req.Format = "mp3"
+	}
+	return req
+}
+
 // Validate prevents arbitrary URLs, yt-dlp options, and filenames from being
 // constructed from untrusted UI fields. All downloads remain YouTube-only.
 func Validate(req Request) (Request, error) {

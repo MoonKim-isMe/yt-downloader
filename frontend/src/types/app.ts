@@ -9,10 +9,19 @@ export interface AuthProfile {
   createdAt: string;
 }
 
+export interface AuthenticationSettings {
+  enabled: boolean;
+  cookiesFilePath: string;
+}
+
 export interface AppSettings {
+  authentication?: AuthenticationSettings;
   theme: ThemeMode;
   downloadDir: string;
   concurrentDownloads: number;
+  downloadFragments: 1 | 2 | 4 | 8;
+  downloadRateLimitKiB: number;
+  vodOutputFormat: 'mp4' | 'mkv' | 'webm';
 }
 
 export interface ToolStatus {

@@ -1,15 +1,14 @@
-import { Alert, Button, Input, Modal, Progress, Select, Space, Typography } from 'antd';
+import { Alert, Button, Input, Modal, Progress, Select, Space, Tag, Typography } from 'antd';
 import { useEffect, useRef, useState } from 'react';
-import { cancelRemotePlaylistCopy, copyRemotePlaylistVideos, listAuthProfiles, listRemotePlaylists } from '../../lib/backend';
+import { cancelRemotePlaylistCopy, copyRemotePlaylistVideos, getAuthenticationSettings, listRemotePlaylists } from '../../lib/backend';
 import type { RemoteCopyResult, RemotePlaylists } from '../../lib/backend';
-import type { AuthProfile } from '../../types/app';
+import type { AuthenticationSettings } from '../../types/app';
 import type { LocalPlaylist } from './playlistModel';
 
 const { Text } = Typography;
 
 export default function RemotePlaylistExport({ source, onClose }: { source: LocalPlaylist; onClose: () => void }) {
-  const [profiles, setProfiles] = useState<AuthProfile[]>([]);
-  const [profile, setProfile] = useState<string>();
+  const [authentication, setAuthentication] = useState<AuthenticationSettings>();
   const [index, setIndex] = useState('');
   const [lists, setLists] = useState<RemotePlaylists>();
   const [target, setTarget] = useState<string>();
@@ -24,11 +23,8 @@ export default function RemotePlaylistExport({ source, onClose }: { source: Loca
 
   useEffect(() => {
     let disposed = false;
-    listAuthProfiles().then(items => {
-      if (disposed) return;
-      const options = items.filter(item => item.kind === 'cookies');
-      setProfiles(options);
-      if (options.length === 1) setProfile(options[0].id);
+    getAuthenticationSettings().then(value => {
+      if (!disposed) setAuthentication(value);
     }).catch(reason => { if (!disposed) setError(String(reason)); })
       .finally(() => { if (!disposed) setLoading(false); });
     const events = (window as Window & {runtime?: {EventsOn?: (name: string, callback: (value: RemoteCopyResult) => void) => (() => void)}}).runtime;
@@ -40,20 +36,20 @@ export default function RemotePlaylistExport({ source, onClose }: { source: Loca
 
   const reset = () => { setLists(undefined); setTarget(undefined); setResult(undefined); setError(''); };
   const load = async () => {
-    if (!profile || !videos[0] || loading || copying) return;
+    if (!authentication?.enabled || !videos[0] || loading || copying) return;
     reset();
     setLoading(true);
-    try { setLists(await listRemotePlaylists(profile, videos[0], index.trim())); }
+    try { setLists(await listRemotePlaylists(videos[0], index.trim())); }
     catch (reason) { setError(String(reason)); }
     finally { setLoading(false); }
   };
   const copy = async () => {
-    if (!profile || !lists || !target || copying || active.current) return;
+    if (!authentication?.enabled || !lists || !target || copying || active.current) return;
     active.current = true;
     setCopying(true); setError(''); setStopping(false);
     setResult({total:videos.length,added:0,skipped:0,remaining:videos.length});
     try {
-      const completed = await copyRemotePlaylistVideos(profile, lists.accountIndex, lists.account, target, videos);
+      const completed = await copyRemotePlaylistVideos(lists.accountIndex, lists.account, target, videos);
       setResult(completed);
       if (completed.error) setError(completed.error);
     } catch (reason) { setError(String(reason)); }
@@ -73,28 +69,21 @@ export default function RemotePlaylistExport({ source, onClose }: { source: Loca
       footer={[
         copying ? <Button key="stop" danger loading={stopping} onClick={() => void stop()}>작업 중단</Button>
           : <Button key="close" disabled={loading} onClick={onClose}>닫기</Button>,
-        <Button key="copy" type="primary" loading={copying} disabled={!selected || locked || (!!result && result.remaining===0)}
+        <Button key="copy" type="primary" loading={copying} disabled={!authentication?.enabled || !selected || locked || (!!result && result.remaining===0)}
           onClick={() => void copy()}>{result && result.remaining>0 ? '다시 추가하기 (중복 제외)' : `영상 ${videos.length}개 추가하기`}</Button>,
       ]}>
       <Space direction="vertical" size={12} style={{width:'100%'}}>
         <div><Text type="secondary">원본 재생목록</Text><div><Text strong>{source.name}</Text> · 영상 {videos.length}개</div></div>
-        <Alert type="warning" showIcon message="실험적 YouTube 연동"
-          description="비공식 API를 사용합니다. 본인 계정의 cookies.txt만 사용해 주세요. YouTube 정책 및 API 변경으로 동작이 제한될 수 있습니다." />
+        <div className="download-authentication-row"><Text>인증 상태</Text><Tag color={authentication?.enabled?'success':'default'}>{authentication?.enabled?'인증 사용':'인증 미사용'}</Tag></div>
+        {!loading && !authentication?.enabled ? <Alert type="info" showIcon message="YouTube 인증 메뉴에서 cookies.txt를 선택하고 인증을 켜 주세요." /> : null}
         <div>
-          <Text type="secondary">인증 프로필</Text>
-          <Select style={{width:'100%',marginTop:4}} value={profile} placeholder="cookies.txt 인증 프로필 선택"
-            options={profiles.map(item => ({value:item.id,label:item.name}))} disabled={locked}
-            onChange={value => {setProfile(value);reset();}} />
-          {!loading && !profiles.length ? <Text type="secondary">설정에서 cookies.txt 인증 프로필을 먼저 등록해 주세요.</Text> : null}
-        </div>
-        <div>
-          <Text type="secondary">Google 로그인 계정 인덱스 (선택)</Text>
+          <Text strong>Google 로그인 계정 인덱스 (미선택시 자동 선택)</Text>
           <Input style={{marginTop:4}} value={index} maxLength={2} inputMode="numeric" placeholder="자동 감지 (복수 계정일 때 0, 1, 2...)"
             disabled={locked} onChange={event => {setIndex(event.target.value.replace(/[^0-9]/g,''));reset();}} />
         </div>
-        <Button block onClick={() => void load()} loading={loading} disabled={!profile || copying || !videos.length}>내 재생목록 불러오기</Button>
+        <Button block onClick={() => void load()} loading={loading} disabled={!authentication?.enabled || copying || !videos.length}>내 재생목록 불러오기</Button>
         {lists ? <div>
-          <Text type="secondary">추가할 대상 재생목록 · 로그인 인덱스 {lists.accountIndex}</Text>
+          <Text strong>추가할 대상 재생목록 · 계정 인덱스 {lists.accountIndex}</Text>
           <Select style={{width:'100%',marginTop:4}} placeholder="대상 재생목록 선택" value={target} disabled={locked}
             options={lists.playlists.map(item => ({value:item.id,label:`${item.name}${item.privacy ? ' · '+item.privacy : ''}`}))}
             onChange={value => {setTarget(value);setResult(undefined);setError('');}} />

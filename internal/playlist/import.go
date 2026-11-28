@@ -71,7 +71,7 @@ func DecodePreview(jsonBytes []byte, sourceURL, sourceID string) (Preview, error
 		videos = append(videos, Video{ID: id, Title: title})
 	}
 	if len(videos) == 0 {
-		return Preview{}, fmt.Errorf("가져올 수 있는 공개 영상이 없습니다")
+		return Preview{}, fmt.Errorf("가져올 수 있는 영상이 없습니다")
 	}
 	name := strings.TrimSpace(output.Title)
 	if name == "" {
@@ -86,6 +86,12 @@ func DecodePreview(jsonBytes []byte, sourceURL, sourceID string) (Preview, error
 
 // ExtractPreview uses yt-dlp only for metadata. It does not download the videos.
 func ExtractPreview(parent context.Context, ytDLP, deno, rawURL string) (Preview, error) {
+	return ExtractPreviewWithCookies(parent, ytDLP, deno, rawURL, "")
+}
+
+// ExtractPreviewWithCookies uses the validated local cookie file when supplied.
+// An authenticated failure never falls back to anonymous extraction.
+func ExtractPreviewWithCookies(parent context.Context, ytDLP, deno, rawURL, cookiesFile string) (Preview, error) {
 	canonical, id, err := ParseSourceURL(rawURL)
 	if err != nil {
 		return Preview{}, err
@@ -98,6 +104,9 @@ func ExtractPreview(parent context.Context, ytDLP, deno, rawURL string) (Preview
 	args := []string{"--ignore-config", "--no-warnings", "--flat-playlist", "--dump-single-json", "--skip-download", "--playlist-end", "501"}
 	if deno != "" {
 		args = append(args, "--js-runtimes", "deno:"+deno)
+	}
+	if cookiesFile != "" {
+		args = append(args, "--cookies", cookiesFile)
 	}
 	args = append(args, "--", canonical)
 	command := exec.CommandContext(ctx, ytDLP, args...)
@@ -113,6 +122,9 @@ func ExtractPreview(parent context.Context, ytDLP, deno, rawURL string) (Preview
 			return Preview{}, errOutputLimit
 		}
 		// Do not forward raw tool logs containing URLs or authentication details to the UI.
+		if cookiesFile != "" {
+			return Preview{}, errors.New("YouTube 재생목록을 읽지 못했습니다. 인증 파일의 유효성, 계정의 접근 권한 및 yt-dlp 도구 버전을 확인해 주세요")
+		}
 		return Preview{}, fmt.Errorf("YouTube 재생목록을 읽지 못했습니다. 공개 상태와 yt-dlp 도구 버전을 확인해 주세요: %w", err)
 	}
 	return DecodePreview(out.Bytes(), canonical, id)
