@@ -147,7 +147,7 @@ export default function App() {
                 <div className="player-page-links"><Button onClick={() => setSection('playlists')}>플레이리스트 관리 및 YouTube 목록 가져오기</Button></div>
               </Card>
             ) : null}
-            {bootstrap && section === 'playlists' ? <PlaylistPanel onPlay={playPlaylist} onDownload={prepareDownload} revision={playlistRevision} onChanged={() => setPlaylistRevision(value => value + 1)} /> : null}
+            {bootstrap && section === 'playlists' ? <PlaylistPanel authenticationEnabled={!!bootstrap.settings.authentication?.enabled} onPlay={playPlaylist} onDownload={prepareDownload} revision={playlistRevision} onChanged={() => setPlaylistRevision(value => value + 1)} /> : null}
             {bootstrap && section === 'downloads' ? (
               <DownloadPanel selection={downloadSelection} defaultFolder={bootstrap.settings.downloadDir}
                 concurrentDownloads={bootstrap.settings.concurrentDownloads} authenticationEnabled={!!bootstrap.settings.authentication?.enabled} />

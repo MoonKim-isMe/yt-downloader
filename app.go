@@ -314,6 +314,7 @@ func (a *App) SaveSelectedPlaylistID(id int64) error {
 func (a *App) PreviewYouTubePlaylist(rawURL string) (playlist.Preview, error) {
 	a.mu.RLock()
 	ctx := a.ctx
+	authentication := a.settings.Authentication
 	a.mu.RUnlock()
 	if ctx == nil {
 		return playlist.Preview{}, fmt.Errorf("애플리케이션이 초기화되지 않았습니다")
@@ -326,7 +327,15 @@ func (a *App) PreviewYouTubePlaylist(rawURL string) (playlist.Preview, error) {
 	if tools.Deno.Available {
 		deno = tools.Deno.Path
 	}
-	return playlist.ExtractPreview(ctx, tools.YTDLP.Path, deno, rawURL)
+	cookiesFile := ""
+	if authentication.Enabled {
+		profile, err := configuredYouTubeProfile(authentication)
+		if err != nil {
+			return playlist.Preview{}, err
+		}
+		cookiesFile = profile.CookiesFile
+	}
+	return playlist.ExtractPreviewWithCookies(ctx, tools.YTDLP.Path, deno, rawURL, cookiesFile)
 }
 
 func (a *App) ImportYouTubePlaylist(input playlist.Preview) (playlist.List, error) {
