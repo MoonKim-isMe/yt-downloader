@@ -259,7 +259,7 @@ export default function PlaylistPanel({ onPlay, onDownload, revision = 0, onChan
         onCancel={() => { if (!analyzing) { setImportOpen(false); setError(''); } }}
         onOk={() => void analyze(sourceURL)}>
         <Text type="secondary" className="playlist-import-note">{authenticationEnabled ? '인증된 계정이 접근할 수 있는 YouTube 재생목록의 영상 정보를 가져옵니다.' : '공개 YouTube 재생목록의 영상 정보를 가져옵니다.'} 영상 파일을 다운로드하지 않습니다.</Text>
-        <div className="download-authentication-row"><Text>인증 상태</Text><Tag color={authenticationEnabled ? 'success' : 'default'}>{authenticationEnabled ? '인증 사용' : '인증 미사용'}</Tag></div>
+        <div className="download-authentication-row playlist-import-authentication"><Text>인증 상태</Text><Tag color={authenticationEnabled ? 'success' : 'default'}>{authenticationEnabled ? '인증 사용' : '인증 미사용'}</Tag></div>
         <Input value={sourceURL} placeholder="https://www.youtube.com/playlist?list=..." aria-label="YouTube 재생목록 URL"
           disabled={actionsDisabled} onChange={event => setSourceURL(event.target.value)} onPressEnter={() => void analyze(sourceURL)} />
         {error ? <Alert className="playlist-review-alert" showIcon type="error" message={error} /> : null}

@@ -184,6 +184,7 @@ body { font-family: 'Segoe UI', 'Malgun Gothic', sans-serif; }
 .playlist-video-action.ant-btn:not(:hover):not(:disabled) { color:var(--playlist-muted); }
 .playlist-video-play.ant-btn:not(:disabled) { color:var(--playlist-accent); }
 .playlist-import-note { font-size:13px; display:block; margin-bottom:14px; }
+.playlist-import-authentication { margin-bottom:8px; }
 .playlist-review-alert { margin:12px 0; }
 .playlist-preview-list { max-height:260px; overflow-y:auto; margin-top:12px; border:1px solid rgba(130,140,160,.15); border-radius:8px; padding:0 10px; }
 .playlist-preview-list .ant-list-item { gap:12px; }
