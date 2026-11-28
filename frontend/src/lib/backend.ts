@@ -37,6 +37,7 @@ type AppBindings = {
   SelectCookiesFile(): Promise<string>;
   EnqueueDownloads(items: DownloadRequest[]): Promise<DownloadTask[]>;
   ListDownloads(): Promise<DownloadTask[]>;
+  ClearCompletedDownloads(): Promise<string[]>;
   CancelDownload(id: string): Promise<void>;
   CancelAllDownloads(): Promise<number>;
   RetryDownload(id: string): Promise<DownloadTask>;
@@ -105,6 +106,7 @@ export const importYouTubePlaylist = (preview: YouTubePlaylistPreview) => bindin
 
 export const enqueueDownloads = (items: DownloadRequest[]) => bindings().EnqueueDownloads(items);
 export const listDownloads = () => bindings().ListDownloads();
+export const clearCompletedDownloads = () => bindings().ClearCompletedDownloads();
 export const cancelDownload = (id: string) => bindings().CancelDownload(id);
 export const cancelAllDownloads = () => bindings().CancelAllDownloads();
 export const retryDownload = (id: string) => bindings().RetryDownload(id);
