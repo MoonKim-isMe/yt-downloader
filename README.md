@@ -40,7 +40,35 @@ yt-dlp, Deno, FFmpeg/FFprobe의 공식 릴리스 자산을 다운로드하고 SH
 powershell -ExecutionPolicy Bypass -File .\scripts\build-windows.ps1
 ```
 
-빌드 결과는 `build/bin/yt-downloader.exe`입니다. 설치/업데이트/릴리스 포맷 자동화는 Phase 6에서 검증합니다.
+치지직 다운로더와 동일하게 앱 설치 프로그램 없이 Windows x64 단일 Portable EXE를 생성합니다. 기본 실행은 패치 버전을 증가시키고 `wails.json`과 `frontend/package.json`의 버전을 동기화합니다. 빌드 또는 패키징 실패 시 기존 버전 파일을 복원합니다.
+
+```powershell
+# 현재 버전 유지
+powershell -ExecutionPolicy Bypass -File .\scripts\build-windows.ps1 -NoVersionBump
+# 마이너/메이저 증가 (서로 동시에 지정할 수 없음)
+powershell -ExecutionPolicy Bypass -File .\scripts\build-windows.ps1 -Minor
+powershell -ExecutionPolicy Bypass -File .\scripts\build-windows.ps1 -Major
+# 내장 도구를 다시 다운로드하고 검증하여 빌드
+powershell -ExecutionPolicy Bypass -File .\scripts\build-windows.ps1 -RefreshTools
+```
+
+예: 현재 버전 0.1.0에서 기본 빌드 성공 시:
+
+```text
+build/portable/v0.1.1/
+  YouTube-Player-Downloader-v0.1.1-portable.exe
+  YouTube-Player-Downloader-v0.1.1-portable.exe.sha256
+  release-metadata.json
+```
+
+EXE에는 프론트엔드, yt-dlp, Deno, FFmpeg, FFprobe 및 WebView2 설치 부트스트래퍼가 포함됩니다. WebView2 Runtime이 없는 PC에서는 런타임 설치 안내 및 인터넷 연결이 필요할 수 있습니다. 도구는 기존 사용자 캐시 위치에 자동 추출되며 SQLite 설정/재생목록/다운로드 기록은 기존 사용자 데이터 경로를 계속 사용합니다. 즉 설치 없는 배포 방식이며 USB에 데이터까지 저장하는 모드는 아닙니다.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\verify-portable.ps1 -ReleaseDir .\build\portable\v0.1.1
+powershell -ExecutionPolicy Bypass -File .\scripts\test-portable.ps1
+```
+
+검증 스크립트는 단일 amd64 PE, EXE 체크섬, 버전 리소스, 도구 manifest를 검사합니다. 코드 서명, 공개 릴리스 업로드 및 배포에 필요한 프로젝트/제3자 라이선스·고지 검토는 이 작업 범위에 포함하지 않습니다. 공개 배포 전에 해당 사항을 별도로 확인해야 합니다.
 
 ## 남은 검증
 
