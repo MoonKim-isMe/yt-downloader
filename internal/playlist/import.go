@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"strconv"
 	"time"
 
 	"github.com/MoonKim-isMe/yt-downloader/internal/process"
@@ -93,7 +94,36 @@ func ExtractPreview(parent context.Context, ytDLP, deno, rawURL string) (Preview
 // ExtractPreviewWithCookies uses the validated local cookie file when supplied.
 // An authenticated failure never falls back to anonymous extraction.
 func ExtractPreviewWithCookies(parent context.Context, ytDLP, deno, rawURL, cookiesFile string) (Preview, error) {
+	return ExtractPreviewWithAccount(parent, ytDLP, deno, rawURL, cookiesFile, "")
+}
+
+// playlistAccountURL selects the requested web session without changing the stored source URL.
+func playlistAccountURL(canonical, cookiesFile, accountIndex string) (string, error) {
+	accountIndex = strings.TrimSpace(accountIndex)
+	if accountIndex == "" {
+		return canonical, nil
+	}
+	if cookiesFile == "" {
+		return "", errors.New("계정 인덱스를 사용하려면 YouTube 인증을 켜 주세요")
+	}
+	if len(accountIndex) > 2 || strings.IndexFunc(accountIndex, func(r rune) bool { return r < '0' || r > '9' }) >= 0 {
+		return "", errors.New("계정 인덱스는 0~99 사이의 숫자여야 합니다")
+	}
+	index, err := strconv.Atoi(accountIndex)
+	if err != nil {
+		return "", errors.New("계정 인덱스는 0~99 사이의 숫자여야 합니다")
+	}
+	return canonical + "&authuser=" + strconv.Itoa(index), nil
+}
+
+// ExtractPreviewWithAccount passes an optional account index to the initial
+// YouTube playlist page. yt-dlp resolves the session from the returned page.
+func ExtractPreviewWithAccount(parent context.Context, ytDLP, deno, rawURL, cookiesFile, accountIndex string) (Preview, error) {
 	canonical, id, err := ParseSourceURL(rawURL)
+	if err != nil {
+		return Preview{}, err
+	}
+	requestURL, err := playlistAccountURL(canonical, cookiesFile, accountIndex)
 	if err != nil {
 		return Preview{}, err
 	}
@@ -109,7 +139,7 @@ func ExtractPreviewWithCookies(parent context.Context, ytDLP, deno, rawURL, cook
 	if cookiesFile != "" {
 		args = append(args, "--cookies", cookiesFile)
 	}
-	args = append(args, "--", canonical)
+	args = append(args, "--", requestURL)
 	command := process.CommandContext(ctx, ytDLP, args...)
 	out := &limitedBuffer{limit: maxJSONBytes}
 	stderr := &limitedBuffer{limit: 4096}
@@ -124,7 +154,7 @@ func ExtractPreviewWithCookies(parent context.Context, ytDLP, deno, rawURL, cook
 		}
 		// Do not forward raw tool logs containing URLs or authentication details to the UI.
 		if cookiesFile != "" {
-			return Preview{}, errors.New("YouTube 재생목록을 읽지 못했습니다. 인증 파일의 유효성, 계정의 접근 권한 및 yt-dlp 도구 버전을 확인해 주세요")
+			return Preview{}, errors.New("YouTube 재생목록을 읽지 못했습니다. 인증 파일의 유효성, 계정 인덱스, 접근 권한 및 yt-dlp 도구 버전을 확인해 주세요")
 		}
 		return Preview{}, fmt.Errorf("YouTube 재생목록을 읽지 못했습니다. 공개 상태와 yt-dlp 도구 버전을 확인해 주세요: %w", err)
 	}

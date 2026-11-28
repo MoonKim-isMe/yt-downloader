@@ -81,3 +81,53 @@ printf '%s\n' '{"id":"PL1234567890123","title":"Private","entries":[{"id":"dQw4w
 		t.Fatalf("unexpected authentication failure: %v", err)
 	}
 }
+
+func TestPlaylistAccountURL(t *testing.T) {
+	const canonical = "https://www.youtube.com/playlist?list=PL1234567890123"
+	for _, tc := range []struct{ cookie, index, want string; invalid bool }{
+		{"", "", canonical, false},
+		{"cookies.txt", "", canonical, false},
+		{"cookies.txt", "0", canonical+"&authuser=0", false},
+		{"cookies.txt", "01", canonical+"&authuser=1", false},
+		{"cookies.txt", "99", canonical+"&authuser=99", false},
+		{"", "1", "", true},
+		{"cookies.txt", "-1", "", true},
+		{"cookies.txt", "100", "", true},
+		{"cookies.txt", "1&foo=2", "", true},
+	} {
+		got, err := playlistAccountURL(canonical, tc.cookie, tc.index)
+		if (err != nil) != tc.invalid || got != tc.want {
+			t.Errorf("index %q: got %q, %v; want %q, invalid=%t", tc.index, got, err, tc.want, tc.invalid)
+		}
+	}
+}
+
+func TestExtractPreviewWithAccount(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("테스트용 셸은 Unix에서만 실행됩니다")
+	}
+	root := t.TempDir()
+	executable := filepath.Join(root, "mock-yt-dlp")
+	logFile := filepath.Join(root, "args.txt")
+	cookieFile := filepath.Join(root, "cookies.txt")
+	script := `#!/bin/sh
+printf '%s\n' "$@" > "$MOCK_YT_DLP_ARGS"
+printf '%s\n' '{"id":"PL1234567890123","title":"Sample","entries":[{"id":"dQw4w9WgXcQ","title":"Video"}]}'
+`
+	if err := os.WriteFile(executable, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("MOCK_YT_DLP_ARGS", logFile)
+	const canonical = "https://www.youtube.com/playlist?list=PL1234567890123"
+	preview, err := ExtractPreviewWithAccount(context.Background(), executable, "", canonical+"&authuser=9", cookieFile, "1")
+	if err != nil || preview.SourceURL != canonical || len(preview.Videos) != 1 {
+		t.Fatalf("extract: %+v %v", preview, err)
+	}
+	args, err := os.ReadFile(logFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(args), "--cookies\n"+cookieFile+"\n--\n"+canonical+"&authuser=1\n") {
+		t.Fatal("selected account index was not passed to yt-dlp")
+	}
+}

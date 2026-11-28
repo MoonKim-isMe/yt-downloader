@@ -311,7 +311,7 @@ func (a *App) SaveSelectedPlaylistID(id int64) error {
 	return a.db.SaveSelectedPlaylistID(id)
 }
 
-func (a *App) PreviewYouTubePlaylist(rawURL string) (playlist.Preview, error) {
+func (a *App) PreviewYouTubePlaylist(rawURL, accountIndex string) (playlist.Preview, error) {
 	a.mu.RLock()
 	ctx := a.ctx
 	authentication := a.settings.Authentication
@@ -335,7 +335,7 @@ func (a *App) PreviewYouTubePlaylist(rawURL string) (playlist.Preview, error) {
 		}
 		cookiesFile = profile.CookiesFile
 	}
-	return playlist.ExtractPreviewWithCookies(ctx, tools.YTDLP.Path, deno, rawURL, cookiesFile)
+	return playlist.ExtractPreviewWithAccount(ctx, tools.YTDLP.Path, deno, rawURL, cookiesFile, accountIndex)
 }
 
 func (a *App) ImportYouTubePlaylist(input playlist.Preview) (playlist.List, error) {
