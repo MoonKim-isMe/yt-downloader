@@ -77,11 +77,10 @@ export default function RemotePlaylistExport({ source, onClose }: { source: Loca
         <div><Text type="secondary">원본 재생목록</Text><div><Text strong>{source.name}</Text> · 영상 {videos.length}개</div></div>
         <div className="download-authentication-row"><Text>인증 상태</Text><Tag color={authentication?.enabled?'success':'default'}>{authentication?.enabled?'인증 사용':'인증 미사용'}</Tag></div>
         {!loading && !authentication?.enabled ? <Alert type="info" showIcon message="YouTube 인증 메뉴에서 cookies.txt를 선택하고 인증을 켜 주세요." /> : null}
-        <div>
-          <AccountIndexLabel />
-          <Input style={{marginTop:4}} value={index} maxLength={2} inputMode="numeric" placeholder="자동 감지 (복수 계정일 때 0, 1, 2...)"
+        <AccountIndexLabel>
+          <Input aria-label="Google 로그인 계정 인덱스" value={index} maxLength={2} inputMode="numeric" placeholder="자동 감지 (복수 계정일 때 0, 1, 2...)"
             disabled={locked} onChange={event => {setIndex(event.target.value.replace(/[^0-9]/g,''));reset();}} />
-        </div>
+        </AccountIndexLabel>
         <Button block onClick={() => void load()} loading={loading} disabled={!authentication?.enabled || copying || !videos.length}>내 재생목록 불러오기</Button>
         {lists ? <div>
           <Text strong>추가할 대상 재생목록 · 계정 인덱스 {lists.accountIndex}</Text>
