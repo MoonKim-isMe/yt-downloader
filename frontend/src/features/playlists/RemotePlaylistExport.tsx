@@ -74,8 +74,6 @@ export default function RemotePlaylistExport({ source, onClose }: { source: Loca
       ]}>
       <Space direction="vertical" size={12} style={{width:'100%'}}>
         <div><Text type="secondary">원본 재생목록</Text><div><Text strong>{source.name}</Text> · 영상 {videos.length}개</div></div>
-        <Alert type="warning" showIcon message="실험적 YouTube 연동"
-          description="비공식 API를 사용합니다. 본인 계정의 cookies.txt만 사용해 주세요. YouTube 정책 및 API 변경으로 동작이 제한될 수 있습니다." />
         <div className="download-authentication-row"><Text>인증 상태</Text><Tag color={authentication?.enabled?'success':'default'}>{authentication?.enabled?'인증 사용':'인증 미사용'}</Tag></div>
         {!loading && !authentication?.enabled ? <Alert type="info" showIcon message="YouTube 인증 메뉴에서 cookies.txt를 선택하고 인증을 켜 주세요." /> : null}
         <div>
